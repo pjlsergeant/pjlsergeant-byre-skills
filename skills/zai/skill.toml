@@ -1,20 +1,20 @@
 [package]
 id = "pjlsergeant/zai"
-version = "1.0.0"
+version = "1.1.0"
 kind = "skill"
 package_api = 1
 requires_byre = ">=1.3.0"
-description = "Z.AI Codex agent (requires skills = [\"codex\"]); isolated Z.AI state, with the built-in Codex skill's OpenAI login prompt."
+description = "Z.AI Codex agent (requires skills = [\"codex\"]); isolated GLM state, from Z.AI or (ZAI_PROVIDER=openrouter) OpenRouter, with the built-in Codex skill's OpenAI login prompt."
 
 [build]
-files = { "zai" = "/usr/local/bin/zai", "config.toml" = "/usr/local/share/byre-zai/config.toml", "models.json" = "/usr/local/share/byre-zai/models.json" }
+files = { "zai" = "/usr/local/bin/zai", "config.toml" = "/usr/local/share/byre-zai/config.toml", "models.json" = "/usr/local/share/byre-zai/models.json", "openrouter/config.toml" = "/usr/local/share/byre-zai/openrouter/config.toml", "openrouter/models.json" = "/usr/local/share/byre-zai/openrouter/models.json" }
 dockerfile = [
   "RUN chmod 0755 /usr/local/bin/zai",
 ]
 
 [runtime]
-env_docs = { ZAI_API_KEY = "Z.AI API key for the GLM Coding Plan. Forward it from the host with env_from_host = { ZAI_API_KEY = \"env:ZAI_API_KEY\" }; the key remains environment-only." }
-egress = ["api.z.ai"]
+env_docs = { ZAI_API_KEY = "Z.AI API key for the GLM Coding Plan. Forward it from the host with env_from_host = { ZAI_API_KEY = \"env:ZAI_API_KEY\" }; the key remains environment-only.", ZAI_PROVIDER = "GLM route: zai (default) or openrouter. Only openrouter makes zai use OPENROUTER_API_KEY; that key alone never switches it.", OPENROUTER_API_KEY = "OpenRouter API key, used only when ZAI_PROVIDER=openrouter. Supply it with byre credentials set or env_from_host; environment-only." }
+egress = ["api.z.ai", "openrouter.ai"]
 
 [context]
 file = "context.md"
@@ -42,7 +42,7 @@ sha256 = "86e5fff7e352842324a6af3684961e087ee42f25b877b9ae87c28d9fff5d10ae"
 [[package.files]]
 src = "context.md"
 dest = "context.md"
-sha256 = "f2dcabdf64c8fc8847495004c3b90f67138bccd8daf03382262687c0b2bfc045"
+sha256 = "9969fe807308c1ba3c287489706dc6b7c07743c22e7d442f69e9a7cf4e7a5c97"
 
 [[package.files]]
 src = "models.json"
@@ -50,7 +50,18 @@ dest = "models.json"
 sha256 = "d7308cdfe65fe8472a540761b2876ec031292da33a121f257260bcaa1a5c0896"
 
 [[package.files]]
+src = "openrouter/config.toml"
+dest = "openrouter/config.toml"
+sha256 = "34ff9918d2bd4ab36434e5b488f39f7530148ee3c651e0d9910d0ac39ee81f46"
+
+[[package.files]]
+src = "openrouter/models.json"
+dest = "openrouter/models.json"
+sha256 = "3080327cd99392dbfa963be682a1442b1b2c4659933e260215998bce4a96338b"
+
+[[package.files]]
 src = "zai"
 dest = "zai"
-sha256 = "2a770a342e9ede932bdf71a247fd58050b1c472040aa65b2f057fecdfa038c41"
+sha256 = "e35c5aab187a769a9c847f5e6467e963c8f555b2a8951b13a9a1432d5020da4d"
 executable = true
+

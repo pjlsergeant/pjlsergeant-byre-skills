@@ -15,7 +15,7 @@ skills = ["codex"]
 The built-in Codex skill is an explicit prerequisite: it supplies the Codex
 executable and byre's Codex launch adapter. The adapter preserves byre's MCP
 and developer-context injection; `zai` supplies only the isolated home and
-Z.AI provider configuration.
+Z.AI (or OpenRouter) provider configuration.
 
 The prerequisite is byre's full Codex skill, so a fresh box also runs its
 ordinary OpenAI device-login hook before launching Z.AI. That login is not used
@@ -51,3 +51,26 @@ that isolated file or `models.json` to change the GLM model or other Codex
 preferences; rebuilds do not overwrite them. The shipped catalog follows
 Z.AI's Codex guide and defaults to `glm-5.3` at maximum reasoning effort over
 Z.AI's OpenAI Responses endpoint.
+
+## OpenRouter route
+
+Set `ZAI_PROVIDER=openrouter` to run the same GLM models through OpenRouter
+instead, authenticated by `OPENROUTER_API_KEY` (environment-only, like
+`ZAI_API_KEY`). The variable is the only switch: an `OPENROUTER_API_KEY` with
+`ZAI_PROVIDER` unset or `zai` is ignored, and any other value makes `zai`
+exit with an error. For example:
+
+```toml
+[env]
+ZAI_PROVIDER = "openrouter"
+```
+
+with the key supplied by `byre credentials set OPENROUTER_API_KEY` or
+`env_from_host`. `pjlsergeant/zai-shared-auth` shares only the Z.AI key.
+
+This route uses its own Codex home, `/home/dev/.zai-codex-home/openrouter`,
+inside the same state volume and seeded once in the same way. Its config and
+sessions are separate from the Z.AI route's, since a thread started on one
+provider cannot be resumed on the other. Its catalog names the models as
+OpenRouter does, `z-ai/glm-5.3` (the default) and `z-ai/glm-5-turbo`, at
+`high` reasoning effort: OpenRouter documents efforts up to `high`, not `max`.

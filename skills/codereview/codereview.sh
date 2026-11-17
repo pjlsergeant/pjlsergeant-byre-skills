@@ -234,8 +234,49 @@ fi
 # - ZAI_API_KEY is zai's only credential (env, never config). Without it Z.AI
 #   401s, which Codex surfaces as five reconnect attempts and a misleading
 #   "stream closed" — better refused here than diagnosed after the fact.
+# - ZAI_PROVIDER=openrouter (zai 1.1.0+) routes the same GLM models through
+#   OpenRouter on OPENROUTER_API_KEY instead, from its own Codex home. Only
+#   the explicit variable switches it — zai never sniffs for the OpenRouter
+#   key, and neither does this check. ZAI_ROUTE then tags the Running line and
+#   the reviews.md heading, and keys the session file (below), so the log says
+#   which provider reviewed and --continue never resumes across them.
+#   The route comes from zai itself (`zai --zai-route`), never from reading
+#   ZAI_PROVIDER here: a zai older than 1.1.0 ignores the variable and would
+#   run Z.AI under an "OpenRouter" label (found by a zai review, 2026-11-17).
+#   That old zai passes the flag to codex, which rejects it at once, offline.
+#   With ZAI_PROVIDER unset or "zai" every zai takes the Z.AI route, so the
+#   handshake is skipped and an older zai keeps working unchanged.
+ZAI_ROUTE=""
 if [ "$HARNESS" = zai ]; then
   unset ZAI_CODEX_BIN
+  if [ "${ZAI_PROVIDER:-zai}" = zai ]; then
+    ZAI_ROUTE=zai
+  else
+    zai_route_out=$(zai --zai-route 2>&1) && zai_route_ok=true || zai_route_ok=false
+    case "$zai_route_ok:$zai_route_out" in
+      true:zai|true:openrouter) ZAI_ROUTE="$zai_route_out" ;;
+      *"unknown ZAI_PROVIDER"*)
+        echo "byre-codereview: $zai_route_out" >&2
+        exit 2
+        ;;
+      *)
+        echo "byre-codereview: ZAI_PROVIDER is '${ZAI_PROVIDER}', but the installed zai does not" >&2
+        echo "  report a route (it predates zai 1.1.0, which added ZAI_PROVIDER). It would" >&2
+        echo "  review on Z.AI regardless, so this run stops rather than mislabel it." >&2
+        echo "  Update pjlsergeant/zai, or unset ZAI_PROVIDER to review on Z.AI." >&2
+        exit 2
+        ;;
+    esac
+  fi
+fi
+if [ "$ZAI_ROUTE" = openrouter ]; then
+  if [ -z "${OPENROUTER_API_KEY:-}" ]; then
+    echo "byre-codereview: ZAI_PROVIDER=openrouter, so zai needs OPENROUTER_API_KEY in the" >&2
+    echo "  environment, and it is not set. Supply it with 'byre credentials set" >&2
+    echo "  OPENROUTER_API_KEY' or env_from_host, or unset ZAI_PROVIDER to use Z.AI." >&2
+    exit 1
+  fi
+elif [ "$ZAI_ROUTE" = zai ]; then
   if [ -z "${ZAI_API_KEY:-}" ]; then
     echo "byre-codereview: zai needs ZAI_API_KEY in the environment, and it is not set." >&2
     echo "  byre's zai skill reads the key from the environment only (never from config)." >&2
@@ -256,7 +297,10 @@ fi
 # anywhere else is a deliberate user choice and is left alone.
 if [ "$HARNESS" = codex ]; then
   zai_home="${ZAI_CODEX_HOME:-/home/dev/.zai-codex-home}"
-  if [ "${CODEX_HOME:-}" = "$zai_home" ]; then
+  # zai 1.1.0's OpenRouter route runs from a home nested in zai's (see
+  # ZAI_ROUTE above): the same forgery, so the same strip.
+  if [ "${CODEX_HOME:-}" = "$zai_home" ] || [ "${CODEX_HOME:-}" = "$zai_home/openrouter" ]; then
+    zai_home="$CODEX_HOME"
     unset CODEX_HOME
     echo "byre-codereview: note — stripped the inherited zai CODEX_HOME ($zai_home)" >&2
     echo "  so the codex reviewer uses codex's own home. Without this it would silently" >&2
@@ -368,7 +412,11 @@ case "$HARNESS" in
   claude)   SESSION_FILE="$REVIEW_DIR/.review-session-claude" ;;
   opencode) SESSION_FILE="$REVIEW_DIR/.review-session-opencode" ;;
   mimo)     SESSION_FILE="$REVIEW_DIR/.review-session-mimo" ;;
-  zai)      SESSION_FILE="$REVIEW_DIR/.review-session-zai" ;;
+  zai)      if [ "$ZAI_ROUTE" = openrouter ]; then
+              SESSION_FILE="$REVIEW_DIR/.review-session-zai-openrouter"
+            else
+              SESSION_FILE="$REVIEW_DIR/.review-session-zai"
+            fi ;;
   vibe)     SESSION_FILE="$REVIEW_DIR/.review-session-vibe" ;;
 esac
 
@@ -404,8 +452,11 @@ TIMEOUT_NOTE="${TIMEOUT:+ (timeout: $TIMEOUT)}"
 # TRIPWIRE_NOTE rides both lines too: an unpoliced run must say so up front.
 TRIPWIRE_NOTE=""
 [ "$TRIPWIRE" = true ] || TRIPWIRE_NOTE=" (tripwire: off)"
-announce_fresh()  { echo "Running code review (${REVIEWER})${RUN_NOTE}${TIMEOUT_NOTE}${TRIPWIRE_NOTE} — this may take several minutes..."; }
-announce_resume() { echo "Continuing previous review session (${REVIEWER})${TIMEOUT_NOTE}${TRIPWIRE_NOTE} — this may take several minutes..."; }
+# ROUTE_NOTE: a zai review through OpenRouter says so wherever it is named.
+ROUTE_NOTE=""
+[ "$ZAI_ROUTE" = openrouter ] && ROUTE_NOTE=" (via OpenRouter)"
+announce_fresh()  { echo "Running code review (${REVIEWER})${ROUTE_NOTE}${RUN_NOTE}${TIMEOUT_NOTE}${TRIPWIRE_NOTE} — this may take several minutes..."; }
+announce_resume() { echo "Continuing previous review session (${REVIEWER})${ROUTE_NOTE}${TIMEOUT_NOTE}${TRIPWIRE_NOTE} — this may take several minutes..."; }
 
 read -r -d '' PROMPT <<'EOF' || true
 You are PURELY a code-review agent: you review, the author fixes. Do not modify
@@ -625,7 +676,9 @@ record_review() {
   [ "$RAW" = true ] && raw_tag=", raw"
   tripwire_tag=""
   [ "$TRIPWIRE" = true ] || tripwire_tag=", no tripwire"
-  { printf '\n## %s (%s%s%s)%s\n\n' "$(date -u +%FT%TZ)" "$REVIEWER" "$raw_tag" "$tripwire_tag" "$note"; cat "$OUT"; } >> "$LOG_FILE"
+  route_tag=""
+  [ "$ZAI_ROUTE" = openrouter ] && route_tag=", via OpenRouter"
+  { printf '\n## %s (%s%s%s%s)%s\n\n' "$(date -u +%FT%TZ)" "$REVIEWER" "$route_tag" "$raw_tag" "$tripwire_tag" "$note"; cat "$OUT"; } >> "$LOG_FILE"
 }
 
 extract_codex_session() {
@@ -730,7 +783,8 @@ report_failure_codex() {
     if command -v zai >/dev/null 2>&1; then
       echo "  This box also carries zai, and if its agent is zai you may have skipped" >&2
       echo "  this login deliberately. 'byre-codereview --reviewer zai' then works on" >&2
-      echo "  ZAI_API_KEY alone — but zai is GLM: in a zai-authored box that is a" >&2
+      echo "  ZAI_API_KEY alone (or OPENROUTER_API_KEY with ZAI_PROVIDER=openrouter)" >&2
+      echo "  — but zai is GLM: in a zai-authored box that is a" >&2
       echo "  same-family second pass, not an independent opinion. Complete" >&2
       echo "  codex-login (or use grok/claude/opencode) when independence matters." >&2
     fi
@@ -795,7 +849,32 @@ codex_family_error_events() {
 # trip it. The reset time is passed on as Z.AI states it (no zone added).
 # `grep >/dev/null`, not -q, and `sed -n 1p`, not head: the SIGPIPE-under-
 # pipefail hole report_failure_mimo documents.
+# OpenRouter route (ZAI_PROVIDER=openrouter): none of the Z.AI advice applies
+# — no Z.AI quota, and zai-shared-auth does not hold this key. Observed live
+# 2026-11-17 (codex-cli 0.169.0): a bad key is a turn.failed "unexpected
+# status 401 Unauthorized: User not found., url: https://openrouter.ai/api/v1/
+# responses". 402 (no credits) and 429 (rate limit) are OpenRouter's
+# documented statuses, matched in the same "status NNN" form.
+report_failure_zai_openrouter() {
+  local errs; errs=$(codex_family_error_events)
+  if printf '%s' "$errs" | grep -iE 'status 402|payment required|insufficient credits' >/dev/null; then
+    echo "byre-codereview: OpenRouter refused the request for lack of credits (402). Not a" >&2
+    echo "  key problem: add credits at openrouter.ai, or use another reviewer." >&2
+  elif printf '%s' "$errs" | grep -iE 'status 429|too many requests|rate limit' >/dev/null; then
+    echo "byre-codereview: OpenRouter rate-limited the request (429). Not a key problem:" >&2
+    echo "  retry later, or use another reviewer." >&2
+  elif printf '%s' "$errs" | grep -iE 'status 401|unauthorized|user not found|invalid api key' >/dev/null; then
+    echo "byre-codereview: OpenRouter rejected OPENROUTER_API_KEY (401): it is expired," >&2
+    echo "  revoked or incorrect. Replace it where the box gets it (byre credentials" >&2
+    echo "  set OPENROUTER_API_KEY, or the host variable env_from_host forwards)." >&2
+  else
+    echo "byre-codereview: review failed (zai via OpenRouter)." >&2
+  fi
+  echo "  Debug log: $DBG" >&2
+}
+
 report_failure_zai() {
+  if [ "$ZAI_ROUTE" = openrouter ]; then report_failure_zai_openrouter; return; fi
   local errs reset; errs=$(codex_family_error_events)
   if printf '%s' "$errs" | grep -iE 'rate limit exceeded|limit exhausted' >/dev/null; then
     reset=$(printf '%s' "$errs" \

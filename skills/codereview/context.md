@@ -247,7 +247,7 @@ Choose deliberately:
 - **Independent opinion** — complete `codex-login` (device flow, user-run in
   `byre shell`), or use grok/claude/opencode when installed.
 - **Same-family second pass, honestly named** — `byre-codereview --reviewer
-  zai`. This works on `ZAI_API_KEY` alone.
+  zai`. This works on `ZAI_API_KEY` alone (or on OpenRouter's key, below).
 
 zai keeps its own session file (`.byre-devlog/.review-session-zai`): its thread
 ids look exactly like codex's but live in another `CODEX_HOME` and another
@@ -265,3 +265,18 @@ relaunches byre to paste the replacement. A Z.AI quota refusal ("rate limit
 exceeded" / "Limit Exhausted" in the error events) is reported as such, with
 the reset time when the log gives one -- not a key problem, so do not rotate
 the key; wait for the reset or use another reviewer.
+
+With `ZAI_PROVIDER=openrouter` (zai 1.1.0+) the zai reviewer runs the same
+GLM models through OpenRouter, on `OPENROUTER_API_KEY` rather than
+`ZAI_API_KEY`; only that variable switches it, never the key's presence. The
+Running line and the reviews.md heading then say "via OpenRouter", the thread
+lives in `.byre-devlog/.review-session-zai-openrouter` (a separate Codex home,
+so `--continue` never crosses providers), and an inherited `CODEX_HOME`
+pointing at that home is stripped from the codex reviewer too. Failures get
+OpenRouter's own advice: a 401 means replacing `OPENROUTER_API_KEY` where the
+box gets it (zai-shared-auth does not hold it), a 402 means credits, a 429 a
+rate limit. Pin a model with OpenRouter's names, e.g.
+`--reviewer zai:z-ai/glm-5-turbo`. The route is taken from zai itself
+(`zai --zai-route`), not from the variable: a zai older than 1.1.0 ignores
+`ZAI_PROVIDER` and would review on Z.AI, so the script refuses that pairing
+instead of labelling a Z.AI review "via OpenRouter".

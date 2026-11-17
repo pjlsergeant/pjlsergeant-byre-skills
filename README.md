@@ -34,7 +34,7 @@ claude, opencode, zai, mimo, and vibe, each taking a model as
 `<harness>:<model>` (e.g. `codex:gpt-5.6-sol`, `claude:opus`).
 
 ```
-byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.19/skills/codereview/skill.toml --digest sha256:45b8c9fcb2232ca08e5e2c63b4e010fbc65a8dd57aad1e370966a38514b9916b
+byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.21/skills/codereview/skill.toml --digest sha256:f43a5367ffd3e130b504ac85737e0f6526b689640ef441d76f69b579f9fcd89e
 ```
 
 ### pjlsergeant/toolbox
@@ -87,12 +87,13 @@ byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byr
 A Z.AI (GLM) agent built on byre's Codex skill, with its own isolated state.
 Select it with `agent = "pjlsergeant/zai"` **and** `skills = ["codex"]` --
 the latter is mandatory -- and supply `ZAI_API_KEY` via
-`byre credentials set` or `env_from_host`. A fresh box also shows the
+`byre credentials set` or `env_from_host` (or, to reach GLM through
+OpenRouter, set `ZAI_PROVIDER=openrouter` and supply `OPENROUTER_API_KEY`). A fresh box also shows the
 built-in Codex skill's OpenAI device-login prompt; Z.AI does not need it,
 so skip it with Ctrl-C.
 
 ```
-byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.7/skills/zai/skill.toml --digest sha256:4414671f6c43ff3b9f68763dc491458909c207e505145ce1a1908091e20601b9
+byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.21/skills/zai/skill.toml --digest sha256:244f68cd0f0569e944464825a31cb673a4ceda6ba4dfa6f04608031cd124aa75
 ```
 
 ### pjlsergeant/zai-shared-auth

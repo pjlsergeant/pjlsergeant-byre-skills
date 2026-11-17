@@ -5,8 +5,39 @@ set -eu
 # The directory is a byre state-volume mount in a built box; mkdir also makes
 # this launcher usable when invoked while assembling or testing an image.
 zai_home=${ZAI_CODEX_HOME:-/home/dev/.zai-codex-home}
-zai_config_template=${ZAI_CONFIG_TEMPLATE:-/usr/local/share/byre-zai/config.toml}
-zai_models_template=${ZAI_MODELS_TEMPLATE:-/usr/local/share/byre-zai/models.json}
+zai_share=${ZAI_SHARE_DIR:-/usr/local/share/byre-zai}
+
+# ZAI_PROVIDER picks the route explicitly; a stray OPENROUTER_API_KEY alone
+# never changes it. OpenRouter gets its own Codex home nested inside the same
+# state volume: its own seeded config (editable, never overwritten), and its
+# own sessions, since a thread started on one provider cannot resume on the
+# other.
+case ${ZAI_PROVIDER:-zai} in
+    zai)
+        route=zai
+        codex_home=$zai_home
+        template_dir=$zai_share
+        ;;
+    openrouter)
+        route=openrouter
+        codex_home=$zai_home/openrouter
+        template_dir=$zai_share/openrouter
+        ;;
+    *)
+        echo "zai: unknown ZAI_PROVIDER '${ZAI_PROVIDER}' (expected 'zai' or 'openrouter')" >&2
+        exit 2
+        ;;
+esac
+
+# The route handshake: print the provider this zai would use, and exit. Tools
+# that label zai's work (byre-codereview) ask zai instead of trusting
+# ZAI_PROVIDER, which a zai older than 1.1.0 ignores: that one hands the flag
+# to codex, which rejects it, so a failed handshake means "no OpenRouter
+# route here", never a mislabelled Z.AI run.
+if [ "$#" -eq 1 ] && [ "$1" = --zai-route ]; then
+    echo "$route"
+    exit 0
+fi
 
 zai_codex=${ZAI_CODEX_BIN:-codex}
 case $zai_codex in
@@ -20,12 +51,12 @@ if [ -z "$zai_codex" ] || [ ! -x "$zai_codex" ]; then
 fi
 
 umask 077
-mkdir -p "$zai_home"
-if [ ! -e "$zai_home/config.toml" ]; then
-    cp "$zai_config_template" "$zai_home/config.toml"
+mkdir -p "$codex_home"
+if [ ! -e "$codex_home/config.toml" ]; then
+    cp "$template_dir/config.toml" "$codex_home/config.toml"
 fi
-if [ ! -e "$zai_home/models.json" ]; then
-    cp "$zai_models_template" "$zai_home/models.json"
+if [ ! -e "$codex_home/models.json" ]; then
+    cp "$template_dir/models.json" "$codex_home/models.json"
 fi
 
-exec env CODEX_HOME="$zai_home" "$zai_codex" "$@"
+exec env CODEX_HOME="$codex_home" "$zai_codex" "$@"
