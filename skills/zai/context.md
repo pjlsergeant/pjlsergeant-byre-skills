@@ -55,19 +55,29 @@ Z.AI's OpenAI Responses endpoint.
 ## OpenRouter route
 
 Set `ZAI_PROVIDER=openrouter` to run the same GLM models through OpenRouter
-instead, authenticated by `OPENROUTER_API_KEY` (environment-only, like
-`ZAI_API_KEY`). The variable is the only switch: an `OPENROUTER_API_KEY` with
-`ZAI_PROVIDER` unset or `zai` is ignored, and any other value makes `zai`
-exit with an error. For example:
+instead, authenticated by `ZAI_OPENROUTER_API_KEY` (environment-only, like
+`ZAI_API_KEY`). `ZAI_PROVIDER` is the only switch: no key's presence changes
+the route, and any value other than `zai` or `openrouter` makes `zai` exit
+with an error. For example:
 
 ```toml
 [env]
 ZAI_PROVIDER = "openrouter"
 ```
 
-with the key supplied by `byre credentials set OPENROUTER_API_KEY` or
+with the key supplied by `byre credentials set ZAI_OPENROUTER_API_KEY` or
 `env_from_host`, or shared machine-wide by `pjlsergeant/zai-shared-auth`
-1.1.0+, which prompts for the OpenRouter key on a box that selects this route.
+1.2.0+, which prompts for it on a box that selects this route.
+
+zai never reads the generic `OPENROUTER_API_KEY`: other tools in a box use
+that name, often for a different key, so it must not decide which account zai
+spends on. zai passes the variable name to Codex on every launch (a `-c`
+override), so an OpenRouter home seeded by zai 1.1.x, whose `config.toml`
+still names `OPENROUTER_API_KEY`, follows the new variable too. A box that
+used `OPENROUTER_API_KEY` for zai 1.1.x must rename it, and upgrade its
+companions with zai: zai-shared-auth 1.2.0+ (1.1.0 exports the shared key as
+the generic name, which zai 1.2.0 never reads) and codereview 1.11.0+
+(1.10.x checks for the generic name and refuses to start without it).
 
 This route uses its own Codex home, `/home/dev/.zai-codex-home/openrouter`,
 inside the same state volume and seeded once in the same way. Its config and

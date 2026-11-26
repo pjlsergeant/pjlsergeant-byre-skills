@@ -7,19 +7,20 @@ set -eu
 zai_home=${ZAI_CODEX_HOME:-/home/dev/.zai-codex-home}
 zai_share=${ZAI_SHARE_DIR:-/usr/local/share/byre-zai}
 
-# ZAI_PROVIDER picks the route explicitly; a stray OPENROUTER_API_KEY alone
-# never changes it. OpenRouter gets its own Codex home nested inside the same
+# ZAI_PROVIDER picks the route explicitly; no key's presence ever changes it. OpenRouter gets its own Codex home nested inside the same
 # state volume: its own seeded config (editable, never overwritten), and its
 # own sessions, since a thread started on one provider cannot resume on the
 # other.
 case ${ZAI_PROVIDER:-zai} in
     zai)
         route=zai
+        key_var=ZAI_API_KEY
         codex_home=$zai_home
         template_dir=$zai_share
         ;;
     openrouter)
         route=openrouter
+        key_var=ZAI_OPENROUTER_API_KEY
         codex_home=$zai_home/openrouter
         template_dir=$zai_share/openrouter
         ;;
@@ -36,6 +37,14 @@ esac
 # route here", never a mislabelled Z.AI run.
 if [ "$#" -eq 1 ] && [ "$1" = --zai-route ]; then
     echo "$route"
+    exit 0
+fi
+# The key handshake (zai 1.2.0+): print the one variable this route reads.
+# zai 1.1.x read the generic OPENROUTER_API_KEY on the OpenRouter route; it
+# hands this flag to codex too, so a caller can refuse that zai rather than
+# let it spend on whatever key other tools left in OPENROUTER_API_KEY.
+if [ "$#" -eq 1 ] && [ "$1" = --zai-key-var ]; then
+    echo "$key_var"
     exit 0
 fi
 
@@ -59,4 +68,16 @@ if [ ! -e "$codex_home/models.json" ]; then
     cp "$template_dir/models.json" "$codex_home/models.json"
 fi
 
+# The OpenRouter route reads ONLY ZAI_OPENROUTER_API_KEY. OPENROUTER_API_KEY is
+# a generic name other tools in the box use (and may hold a different, or dead,
+# key), so it must never stand in for zai's. The override is passed on every
+# launch, not just seeded: a home seeded by zai 1.1.x still names
+# OPENROUTER_API_KEY in its config.toml, and -c beats it. Codex accepts these
+# top-level overrides ahead of any subcommand (exec, exec resume, ...).
+if [ "$route" = openrouter ]; then
+    exec env CODEX_HOME="$codex_home" "$zai_codex" \
+        -c 'model_providers.openrouter.env_key="ZAI_OPENROUTER_API_KEY"' \
+        -c 'model_providers.openrouter.env_key_instructions="Set ZAI_OPENROUTER_API_KEY to an OpenRouter API key from https://openrouter.ai/settings/keys (zai never reads OPENROUTER_API_KEY), or install pjlsergeant/zai-shared-auth, which asks for it once."' \
+        "$@"
+fi
 exec env CODEX_HOME="$codex_home" "$zai_codex" "$@"

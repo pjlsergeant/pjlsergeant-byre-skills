@@ -34,7 +34,7 @@ claude, opencode, zai, mimo, and vibe, each taking a model as
 `<harness>:<model>` (e.g. `codex:gpt-5.6-sol`, `claude:opus`).
 
 ```
-byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.22/skills/codereview/skill.toml --digest sha256:819f2240c0d3003bb11898a13a91732b0d877e721a2dc368ca08e0a26f3c32d9
+byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.23/skills/codereview/skill.toml --digest sha256:891f7aac60d07b89e5e5606363f4ec15de2ca012b70173a013aa19346e199bcd
 ```
 
 ### pjlsergeant/toolbox
@@ -88,12 +88,12 @@ A Z.AI (GLM) agent built on byre's Codex skill, with its own isolated state.
 Select it with `agent = "pjlsergeant/zai"` **and** `skills = ["codex"]` --
 the latter is mandatory -- and supply `ZAI_API_KEY` via
 `byre credentials set` or `env_from_host` (or, to reach GLM through
-OpenRouter, set `ZAI_PROVIDER=openrouter` and supply `OPENROUTER_API_KEY`). A fresh box also shows the
+OpenRouter, set `ZAI_PROVIDER=openrouter` and supply `ZAI_OPENROUTER_API_KEY`). A fresh box also shows the
 built-in Codex skill's OpenAI device-login prompt; Z.AI does not need it,
 so skip it with Ctrl-C.
 
 ```
-byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.22/skills/zai/skill.toml --digest sha256:e40ab1d18e5c3933c5812ad99feba68f5e1dc4d6c770639e6ae6340f54ac0a83
+byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.23/skills/zai/skill.toml --digest sha256:a1c1039ac8836dfd6d3227a8f9137df0549f2d9a0fe4df596b01dbb463f1342e
 ```
 
 ### pjlsergeant/zai-shared-auth
@@ -103,7 +103,7 @@ with `ZAI_PROVIDER=openrouter`, one OpenRouter key), entered once, shared by
 every opted-in box on the machine. A per-project key still wins.
 
 ```
-byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.22/skills/zai-shared-auth/skill.toml --digest sha256:271b7396ae6c7536910a820f764aa54585326b74bfddacc6f3e813a53665c299
+byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.23/skills/zai-shared-auth/skill.toml --digest sha256:385a5e221cffbec2d647654ed5f866b16ab1582dc49a2f27b425583eaaadf0eb
 ```
 
 ### pjlsergeant/dogpark

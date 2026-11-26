@@ -235,7 +235,8 @@ fi
 #   401s, which Codex surfaces as five reconnect attempts and a misleading
 #   "stream closed" — better refused here than diagnosed after the fact.
 # - ZAI_PROVIDER=openrouter (zai 1.1.0+) routes the same GLM models through
-#   OpenRouter on OPENROUTER_API_KEY instead, from its own Codex home. Only
+#   OpenRouter on ZAI_OPENROUTER_API_KEY instead (zai 1.2.0+; never the
+#   generic OPENROUTER_API_KEY), from its own Codex home. Only
 #   the explicit variable switches it — zai never sniffs for the OpenRouter
 #   key, and neither does this check. ZAI_ROUTE then tags the Running line and
 #   the reviews.md heading, and keys the session file (below), so the log says
@@ -269,12 +270,26 @@ if [ "$HARNESS" = zai ]; then
     esac
   fi
 fi
+# zai 1.1.x took the OpenRouter route on the generic OPENROUTER_API_KEY, which
+# other tools in a box use for their own (possibly different, possibly dead)
+# key. zai 1.2.0 reads only ZAI_OPENROUTER_API_KEY and says so through
+# `zai --zai-key-var`; a 1.1.x zai hands that flag to codex, which rejects it
+# offline. Refuse that zai instead of letting it spend on someone else's key.
 if [ "$ZAI_ROUTE" = openrouter ]; then
-  if [ -z "${OPENROUTER_API_KEY:-}" ]; then
-    echo "byre-codereview: ZAI_PROVIDER=openrouter, so zai needs OPENROUTER_API_KEY in the" >&2
-    echo "  environment, and it is not set. Supply it with 'byre credentials set" >&2
-    echo "  OPENROUTER_API_KEY' or env_from_host, or install pjlsergeant/zai-shared-auth" >&2
-    echo "  (1.1.0+, which asks once), or unset ZAI_PROVIDER to use Z.AI." >&2
+  zai_key_var=$(zai --zai-key-var 2>/dev/null) || zai_key_var=""
+  if [ "$zai_key_var" != ZAI_OPENROUTER_API_KEY ]; then
+    echo "byre-codereview: the installed zai predates 1.2.0: on the OpenRouter route it" >&2
+    echo "  reads the generic OPENROUTER_API_KEY, which may belong to another tool." >&2
+    echo "  Update pjlsergeant/zai (1.2.0+ reads ZAI_OPENROUTER_API_KEY only), or" >&2
+    echo "  unset ZAI_PROVIDER to review on Z.AI." >&2
+    exit 2
+  fi
+  if [ -z "${ZAI_OPENROUTER_API_KEY:-}" ]; then
+    echo "byre-codereview: ZAI_PROVIDER=openrouter, so zai needs ZAI_OPENROUTER_API_KEY in" >&2
+    echo "  the environment, and it is not set (zai never reads OPENROUTER_API_KEY)." >&2
+    echo "  Supply it with 'byre credentials set ZAI_OPENROUTER_API_KEY' or" >&2
+    echo "  env_from_host, or install pjlsergeant/zai-shared-auth (1.2.0+, which asks" >&2
+    echo "  once), or unset ZAI_PROVIDER to use Z.AI." >&2
     exit 1
   fi
 elif [ "$ZAI_ROUTE" = zai ]; then
@@ -784,7 +799,7 @@ report_failure_codex() {
     if command -v zai >/dev/null 2>&1; then
       echo "  This box also carries zai, and if its agent is zai you may have skipped" >&2
       echo "  this login deliberately. 'byre-codereview --reviewer zai' then works on" >&2
-      echo "  ZAI_API_KEY alone (or OPENROUTER_API_KEY with ZAI_PROVIDER=openrouter)" >&2
+      echo "  ZAI_API_KEY alone (or ZAI_OPENROUTER_API_KEY with ZAI_PROVIDER=openrouter)" >&2
       echo "  — but zai is GLM: in a zai-authored box that is a" >&2
       echo "  same-family second pass, not an independent opinion. Complete" >&2
       echo "  codex-login (or use grok/claude/opencode) when independence matters." >&2
@@ -851,7 +866,7 @@ codex_family_error_events() {
 # `grep >/dev/null`, not -q, and `sed -n 1p`, not head: the SIGPIPE-under-
 # pipefail hole report_failure_mimo documents.
 # OpenRouter route (ZAI_PROVIDER=openrouter): none of the Z.AI advice applies
-# — no Z.AI quota, and zai-shared-auth (1.1.0+) keeps this key in its own
+# — no Z.AI quota, and zai-shared-auth (1.2.0+) keeps this key in its own
 # file, ~/.byre-identity/zai/openrouter-api-key. Observed live
 # 2026-11-17 (codex-cli 0.169.0): a bad key is a turn.failed "unexpected
 # status 401 Unauthorized: User not found., url: https://openrouter.ai/api/v1/
@@ -866,9 +881,9 @@ report_failure_zai_openrouter() {
     echo "byre-codereview: OpenRouter rate-limited the request (429). Not a key problem:" >&2
     echo "  retry later, or use another reviewer." >&2
   elif printf '%s' "$errs" | grep -iE 'status 401|unauthorized|user not found|invalid api key' >/dev/null; then
-    echo "byre-codereview: OpenRouter rejected OPENROUTER_API_KEY (401): it is expired," >&2
+    echo "byre-codereview: OpenRouter rejected ZAI_OPENROUTER_API_KEY (401): it is expired," >&2
     echo "  revoked or incorrect. A project-sourced key wins: replace it where the box" >&2
-    echo "  gets it (byre credentials set OPENROUTER_API_KEY, or the host variable" >&2
+    echo "  gets it (byre credentials set ZAI_OPENROUTER_API_KEY, or the host variable" >&2
     echo "  env_from_host forwards). With zai-shared-auth, run 'byre shell', then:" >&2
     echo "      rm ~/.byre-identity/zai/openrouter-api-key" >&2
     echo "  exit that shell IMMEDIATELY (it still exports the old key), and relaunch" >&2

@@ -1,6 +1,6 @@
 [package]
 id = "pjlsergeant/zai"
-version = "1.1.1"
+version = "1.2.0"
 kind = "skill"
 package_api = 1
 requires_byre = ">=1.3.0"
@@ -13,7 +13,7 @@ dockerfile = [
 ]
 
 [runtime]
-env_docs = { ZAI_API_KEY = "Z.AI API key for the GLM Coding Plan. Forward it from the host with env_from_host = { ZAI_API_KEY = \"env:ZAI_API_KEY\" }; the key remains environment-only.", ZAI_PROVIDER = "GLM route: zai (default) or openrouter. Only openrouter makes zai use OPENROUTER_API_KEY; that key alone never switches it.", OPENROUTER_API_KEY = "OpenRouter API key, used only when ZAI_PROVIDER=openrouter. Supply it with byre credentials set, env_from_host, or zai-shared-auth 1.1.0+; environment-only." }
+env_docs = { ZAI_API_KEY = "Z.AI API key for the GLM Coding Plan. Forward it from the host with env_from_host = { ZAI_API_KEY = \"env:ZAI_API_KEY\" }; the key remains environment-only.", ZAI_PROVIDER = "GLM route: zai (default) or openrouter. Only openrouter makes zai use ZAI_OPENROUTER_API_KEY; no key alone switches it.", ZAI_OPENROUTER_API_KEY = "OpenRouter API key for zai, used only when ZAI_PROVIDER=openrouter. zai never reads the generic OPENROUTER_API_KEY. Supply it with byre credentials set, env_from_host, or zai-shared-auth 1.2.0+." }
 egress = ["api.z.ai", "openrouter.ai"]
 
 [context]
@@ -42,7 +42,7 @@ sha256 = "86e5fff7e352842324a6af3684961e087ee42f25b877b9ae87c28d9fff5d10ae"
 [[package.files]]
 src = "context.md"
 dest = "context.md"
-sha256 = "1840afbdc7bbe4e7dddeacde79306893a60b4be7d45b78c23a7c3eac6d29e0d0"
+sha256 = "4020f700f916a320b7c015f54da9056e3fa579e46d408b59be7d433200c04875"
 
 [[package.files]]
 src = "models.json"
@@ -52,7 +52,7 @@ sha256 = "d7308cdfe65fe8472a540761b2876ec031292da33a121f257260bcaa1a5c0896"
 [[package.files]]
 src = "openrouter/config.toml"
 dest = "openrouter/config.toml"
-sha256 = "34ff9918d2bd4ab36434e5b488f39f7530148ee3c651e0d9910d0ac39ee81f46"
+sha256 = "eaf61392dfe25ecca803c213f3e7722748abc11deb7636055c85493de253124c"
 
 [[package.files]]
 src = "openrouter/models.json"
@@ -62,6 +62,6 @@ sha256 = "3080327cd99392dbfa963be682a1442b1b2c4659933e260215998bce4a96338b"
 [[package.files]]
 src = "zai"
 dest = "zai"
-sha256 = "e35c5aab187a769a9c847f5e6467e963c8f555b2a8951b13a9a1432d5020da4d"
+sha256 = "09561b9f618940771e0cc30f2bb5658e5fff96ba3e2bc4aa754ad869aa6ac35e"
 executable = true
 

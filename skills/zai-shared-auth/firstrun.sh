@@ -3,7 +3,7 @@
 # zai-shared-auth: the Z.AI key, or -- when the box selects
 # ZAI_PROVIDER=openrouter -- the OpenRouter key. Only the box's own route is
 # prompted for. Never block a non-interactive launch; an explicit per-box key
-# (ZAI_API_KEY / OPENROUTER_API_KEY) needs no shared key and takes precedence
+# (ZAI_API_KEY / ZAI_OPENROUTER_API_KEY) needs no shared key and takes precedence
 # in env.sh.
 identity_dir=${BYRE_IDENTITY_BASE:-/home/dev/.byre-identity}/zai
 
@@ -15,7 +15,10 @@ case ${ZAI_PROVIDER:-zai} in
         label=Z.AI
         ;;
     openrouter)
-        key_var=OPENROUTER_API_KEY
+        # zai-specific on purpose: the generic OPENROUTER_API_KEY belongs to
+        # whatever else in the box uses OpenRouter, and must neither skip
+        # this prompt nor reach zai.
+        key_var=ZAI_OPENROUTER_API_KEY
         key_file=$identity_dir/openrouter-api-key
         label=OpenRouter
         ;;
@@ -78,7 +81,7 @@ key=$(printf '%s' "$key" | tr -d '[:space:]')
 # OpenRouter keys all start sk-or- (sk-or-v1-...): refusing anything else
 # keeps a Z.AI key pasted into the wrong prompt (or a stray paste) out of the
 # machine-wide file, where every OpenRouter box would 401 on it.
-if [ "$key_var" = OPENROUTER_API_KEY ]; then
+if [ "$key_var" = ZAI_OPENROUTER_API_KEY ]; then
     case $key in
         sk-or-*) ;;
         *)

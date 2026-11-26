@@ -5,14 +5,16 @@ This box can authenticate the `zai` command from a machine-wide key in
 
 - `api-key` -- the Z.AI key, exported as `ZAI_API_KEY` at launch and in login
   shells, unless the box already has an explicit per-project `ZAI_API_KEY`.
-- `openrouter-api-key` -- the OpenRouter key, exported as `OPENROUTER_API_KEY`
-  only when the box sets `ZAI_PROVIDER=openrouter`, and again only when the
-  box has no explicit per-project `OPENROUTER_API_KEY`. Boxes on the Z.AI
-  route never see it.
+- `openrouter-api-key` -- the OpenRouter key, exported as
+  `ZAI_OPENROUTER_API_KEY` only when the box sets `ZAI_PROVIDER=openrouter`,
+  and only when the box has no explicit per-project `ZAI_OPENROUTER_API_KEY`.
+  Boxes on the Z.AI route never see it. The generic `OPENROUTER_API_KEY` is
+  never read or set: other tools in the box may use it for another key.
 
 The first-run prompt asks only for the key of the box's own route (selected by
 `ZAI_PROVIDER`, as in `zai` itself), and only when neither that key's file nor
-an explicit per-project key exists. It refuses an OpenRouter key that does not
+an explicit per-project key for it exists (an `OPENROUTER_API_KEY` does not
+count). It refuses an OpenRouter key that does not
 start `sk-or-`, and asks for nothing when `ZAI_PROVIDER` is neither `zai` nor
 `openrouter`.
 
@@ -31,5 +33,5 @@ neither `~/.byre-identity` nor its `zai/` directory may be (or pass through)
 a symlink: a key reached that way is neither exported nor overwritten. This
 procedure changes the machine-scoped key used by every opted-in project on that
 route. If the project explicitly supplies the route's key (`ZAI_API_KEY` or
-`OPENROUTER_API_KEY`), the prompt is skipped and that value takes precedence;
+`ZAI_OPENROUTER_API_KEY`), the prompt is skipped and that value takes precedence;
 rotate it at its project or host source instead.

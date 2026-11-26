@@ -6,6 +6,6 @@ model_catalog_json = "/home/dev/.zai-codex-home/openrouter/models.json"
 [model_providers.openrouter]
 name = "OpenRouter"
 base_url = "https://openrouter.ai/api/v1"
-env_key = "OPENROUTER_API_KEY"
-env_key_instructions = "Set OPENROUTER_API_KEY to an API key from https://openrouter.ai/settings/keys (and ZAI_PROVIDER=openrouter to use it)."
+env_key = "ZAI_OPENROUTER_API_KEY"
+env_key_instructions = "Set ZAI_OPENROUTER_API_KEY to an OpenRouter API key from https://openrouter.ai/settings/keys (zai never reads OPENROUTER_API_KEY), or install pjlsergeant/zai-shared-auth, which asks for it once."
 wire_api = "responses"
