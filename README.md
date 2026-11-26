@@ -34,7 +34,7 @@ claude, opencode, zai, mimo, and vibe, each taking a model as
 `<harness>:<model>` (e.g. `codex:gpt-5.6-sol`, `claude:opus`).
 
 ```
-byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.21/skills/codereview/skill.toml --digest sha256:f43a5367ffd3e130b504ac85737e0f6526b689640ef441d76f69b579f9fcd89e
+byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.22/skills/codereview/skill.toml --digest sha256:819f2240c0d3003bb11898a13a91732b0d877e721a2dc368ca08e0a26f3c32d9
 ```
 
 ### pjlsergeant/toolbox
@@ -93,17 +93,17 @@ built-in Codex skill's OpenAI device-login prompt; Z.AI does not need it,
 so skip it with Ctrl-C.
 
 ```
-byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.21/skills/zai/skill.toml --digest sha256:244f68cd0f0569e944464825a31cb673a4ceda6ba4dfa6f04608031cd124aa75
+byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.22/skills/zai/skill.toml --digest sha256:e40ab1d18e5c3933c5812ad99feba68f5e1dc4d6c770639e6ae6340f54ac0a83
 ```
 
 ### pjlsergeant/zai-shared-auth
 
-Optional companion for `pjlsergeant/zai`: one Z.AI API key, entered once,
-shared by every opted-in box on the machine. A per-project `ZAI_API_KEY`
-still wins.
+Optional companion for `pjlsergeant/zai`: one Z.AI API key (or, for boxes
+with `ZAI_PROVIDER=openrouter`, one OpenRouter key), entered once, shared by
+every opted-in box on the machine. A per-project key still wins.
 
 ```
-byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.16/skills/zai-shared-auth/skill.toml --digest sha256:d61a961a3da8c16ceba9fb4d7233b86b94e6cafcf5505aaa6d7e5701a7e03386
+byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.22/skills/zai-shared-auth/skill.toml --digest sha256:271b7396ae6c7536910a820f764aa54585326b74bfddacc6f3e813a53665c299
 ```
 
 ### pjlsergeant/dogpark

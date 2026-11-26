@@ -1,6 +1,6 @@
 [package]
 id = "pjlsergeant/codereview"
-version = "1.10.0"
+version = "1.10.1"
 kind = "skill"
 package_api = 1
 requires_byre = ">=0.1.10"
@@ -20,7 +20,7 @@ file = "context.md"
 [[package.files]]
 src = "codereview.sh"
 dest = "codereview.sh"
-sha256 = "70014a7e9406b0dbf6ffae4089d7e85b681541d1edaafdfdc2e18d6d136f05b3"
+sha256 = "914bf18d7e12da1e80eaa440522381e1cae258f16163aa9a606520ee3cf4fcc6"
 
 [[package.files]]
 src = "codex-login.sh"
@@ -30,7 +30,7 @@ sha256 = "d5386ac892850a8d16ac52d99df0fe1a82f8a4bfb9730e5cf456b884d0b433e2"
 [[package.files]]
 src = "context.md"
 dest = "context.md"
-sha256 = "83fb2fbfe5d70abe7a25500300107cb30e277931d98129fa194ffec192673e5a"
+sha256 = "c7b0bff23da6a0f2350149e3168abea5c6a9d6e5cf0056d73a1c1f8b4e6e5532"
 
 [[package.files]]
 src = "devlog-lib.sh"

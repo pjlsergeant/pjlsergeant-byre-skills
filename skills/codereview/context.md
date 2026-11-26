@@ -274,7 +274,9 @@ lives in `.byre-devlog/.review-session-zai-openrouter` (a separate Codex home,
 so `--continue` never crosses providers), and an inherited `CODEX_HOME`
 pointing at that home is stripped from the codex reviewer too. Failures get
 OpenRouter's own advice: a 401 means replacing `OPENROUTER_API_KEY` where the
-box gets it (zai-shared-auth does not hold it), a 402 means credits, a 429 a
+box gets it (with zai-shared-auth 1.1.0+, removing
+`~/.byre-identity/zai/openrouter-api-key` and relaunching, as for the Z.AI
+key), a 402 means credits, a 429 a
 rate limit. Pin a model with OpenRouter's names, e.g.
 `--reviewer zai:z-ai/glm-5-turbo`. The route is taken from zai itself
 (`zai --zai-route`), not from the variable: a zai older than 1.1.0 ignores

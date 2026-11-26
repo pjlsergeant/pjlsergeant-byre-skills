@@ -273,7 +273,8 @@ if [ "$ZAI_ROUTE" = openrouter ]; then
   if [ -z "${OPENROUTER_API_KEY:-}" ]; then
     echo "byre-codereview: ZAI_PROVIDER=openrouter, so zai needs OPENROUTER_API_KEY in the" >&2
     echo "  environment, and it is not set. Supply it with 'byre credentials set" >&2
-    echo "  OPENROUTER_API_KEY' or env_from_host, or unset ZAI_PROVIDER to use Z.AI." >&2
+    echo "  OPENROUTER_API_KEY' or env_from_host, or install pjlsergeant/zai-shared-auth" >&2
+    echo "  (1.1.0+, which asks once), or unset ZAI_PROVIDER to use Z.AI." >&2
     exit 1
   fi
 elif [ "$ZAI_ROUTE" = zai ]; then
@@ -850,7 +851,8 @@ codex_family_error_events() {
 # `grep >/dev/null`, not -q, and `sed -n 1p`, not head: the SIGPIPE-under-
 # pipefail hole report_failure_mimo documents.
 # OpenRouter route (ZAI_PROVIDER=openrouter): none of the Z.AI advice applies
-# — no Z.AI quota, and zai-shared-auth does not hold this key. Observed live
+# — no Z.AI quota, and zai-shared-auth (1.1.0+) keeps this key in its own
+# file, ~/.byre-identity/zai/openrouter-api-key. Observed live
 # 2026-11-17 (codex-cli 0.169.0): a bad key is a turn.failed "unexpected
 # status 401 Unauthorized: User not found., url: https://openrouter.ai/api/v1/
 # responses". 402 (no credits) and 429 (rate limit) are OpenRouter's
@@ -865,8 +867,12 @@ report_failure_zai_openrouter() {
     echo "  retry later, or use another reviewer." >&2
   elif printf '%s' "$errs" | grep -iE 'status 401|unauthorized|user not found|invalid api key' >/dev/null; then
     echo "byre-codereview: OpenRouter rejected OPENROUTER_API_KEY (401): it is expired," >&2
-    echo "  revoked or incorrect. Replace it where the box gets it (byre credentials" >&2
-    echo "  set OPENROUTER_API_KEY, or the host variable env_from_host forwards)." >&2
+    echo "  revoked or incorrect. A project-sourced key wins: replace it where the box" >&2
+    echo "  gets it (byre credentials set OPENROUTER_API_KEY, or the host variable" >&2
+    echo "  env_from_host forwards). With zai-shared-auth, run 'byre shell', then:" >&2
+    echo "      rm ~/.byre-identity/zai/openrouter-api-key" >&2
+    echo "  exit that shell IMMEDIATELY (it still exports the old key), and relaunch" >&2
+    echo "  byre — the first-run prompt asks for the replacement." >&2
   else
     echo "byre-codereview: review failed (zai via OpenRouter)." >&2
   fi

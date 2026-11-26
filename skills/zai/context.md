@@ -66,7 +66,8 @@ ZAI_PROVIDER = "openrouter"
 ```
 
 with the key supplied by `byre credentials set OPENROUTER_API_KEY` or
-`env_from_host`. `pjlsergeant/zai-shared-auth` shares only the Z.AI key.
+`env_from_host`, or shared machine-wide by `pjlsergeant/zai-shared-auth`
+1.1.0+, which prompts for the OpenRouter key on a box that selects this route.
 
 This route uses its own Codex home, `/home/dev/.zai-codex-home/openrouter`,
 inside the same state volume and seeded once in the same way. Its config and

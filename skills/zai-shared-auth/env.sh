@@ -7,15 +7,31 @@
 # would export a key from outside the identity volume (firstrun.sh's check;
 # a BYRE_IDENTITY_BASE seam value must itself be a physical path). On any
 # doubt, export nothing -- silently, since this hook never prints.
+#
+# Two keys share the dir: api-key (Z.AI, exported as ZAI_API_KEY, as before)
+# and openrouter-api-key (exported as OPENROUTER_API_KEY only when the box
+# selects ZAI_PROVIDER=openrouter -- an OpenRouter key is a pay-as-you-go
+# credential, so it reaches only boxes that run zai's OpenRouter route).
 _byre_zai_key_dir=${BYRE_IDENTITY_BASE:-/home/dev/.byre-identity}/zai
-_byre_zai_key_file=$_byre_zai_key_dir/api-key
-if [ -z "${ZAI_API_KEY:-}" ] && [ -f "$_byre_zai_key_file" ] && [ ! -L "$_byre_zai_key_file" ] && [ -s "$_byre_zai_key_file" ] \
-    && [ "$(cd "$_byre_zai_key_dir" 2>/dev/null && pwd -P)" = "$_byre_zai_key_dir" ]; then
-    ZAI_API_KEY=$(tr -d '[:space:]' < "$_byre_zai_key_file" 2>/dev/null)
-    if [ -n "$ZAI_API_KEY" ]; then
-        export ZAI_API_KEY
-    else
-        unset ZAI_API_KEY
+if [ "$(cd "$_byre_zai_key_dir" 2>/dev/null && pwd -P)" = "$_byre_zai_key_dir" ]; then
+    _byre_zai_key_file=$_byre_zai_key_dir/api-key
+    if [ -z "${ZAI_API_KEY:-}" ] && [ -f "$_byre_zai_key_file" ] && [ ! -L "$_byre_zai_key_file" ] && [ -s "$_byre_zai_key_file" ]; then
+        ZAI_API_KEY=$(tr -d '[:space:]' < "$_byre_zai_key_file" 2>/dev/null)
+        if [ -n "$ZAI_API_KEY" ]; then
+            export ZAI_API_KEY
+        else
+            unset ZAI_API_KEY
+        fi
+    fi
+    _byre_zai_key_file=$_byre_zai_key_dir/openrouter-api-key
+    if [ "${ZAI_PROVIDER:-}" = openrouter ] && [ -z "${OPENROUTER_API_KEY:-}" ] \
+        && [ -f "$_byre_zai_key_file" ] && [ ! -L "$_byre_zai_key_file" ] && [ -s "$_byre_zai_key_file" ]; then
+        OPENROUTER_API_KEY=$(tr -d '[:space:]' < "$_byre_zai_key_file" 2>/dev/null)
+        if [ -n "$OPENROUTER_API_KEY" ]; then
+            export OPENROUTER_API_KEY
+        else
+            unset OPENROUTER_API_KEY
+        fi
     fi
 fi
 unset _byre_zai_key_dir _byre_zai_key_file

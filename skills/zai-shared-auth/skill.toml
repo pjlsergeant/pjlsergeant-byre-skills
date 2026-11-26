@@ -5,11 +5,11 @@ shared_auth_for = "pjlsergeant/zai"
 
 [package]
 id = "pjlsergeant/zai-shared-auth"
-version = "1.0.1"
+version = "1.1.0"
 kind = "skill"
 package_api = 1
 requires_byre = ">=1.0.0"
-description = "Share one static Z.AI API key across byre projects that use pjlsergeant/zai."
+description = "Share one static Z.AI key (or, with ZAI_PROVIDER=openrouter, one OpenRouter key) across byre projects that use pjlsergeant/zai."
 
 [build]
 files = { "firstrun.sh" = "/etc/byre/firstrun.d/00-zai-shared-auth", "env.sh" = "/etc/byre/env.d/50-zai-shared-auth.sh" }
@@ -27,16 +27,16 @@ scope = "machine"
 [[package.files]]
 src = "context.md"
 dest = "context.md"
-sha256 = "d2fa1a10c5c95116cc936508850b07870c98440752a2cc2fb289242ab5673596"
+sha256 = "66741e30fe9e912e1fec9936c22a5a6ea7d0ab85f410d22c83d4080c8d65616f"
 
 [[package.files]]
 src = "env.sh"
 dest = "env.sh"
-sha256 = "4ee9b21cd8e0bf6c12e57ac9c1ec95bd935cb0ef18449bcaa53ad15f4640e42e"
+sha256 = "46d73284448c40459e9476af4710d519222bc91c946449b3c97f2a65a48f7b5a"
 
 [[package.files]]
 src = "firstrun.sh"
 dest = "firstrun.sh"
-sha256 = "daa7f22945a8e394d00b50b1815489cab222c01b45922476bd1df0043d456474"
+sha256 = "bed426a89b137ca37346ec8cde6813e1b6cf5427e3f2430fe929ea597981ea65"
 executable = true
 
