@@ -71,6 +71,17 @@ see `skills/ngrok/claude-skills/expose-localhost/LICENSE`). Enable with
 byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.3/skills/ngrok/skill.toml --digest sha256:042c582921074a8325f1903481dfb2118343dd6aeea4ff57bd45a29329850764
 ```
 
+### pjlsergeant/cloudflared
+
+Cloudflare's `cloudflared` CLI (Tunnel, Access), installed from Cloudflare's
+own apt repo, with `~/.cloudflared` kept in a state volume so a
+`tunnel login` survives rebuilds. Enable with
+`skills = ["pjlsergeant/cloudflared"]`.
+
+```
+byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.24/skills/cloudflared/skill.toml --digest sha256:1b0f6f1faed48ce2c430cf90a3307097401dfb9d04d34410932044716e69fbdc
+```
+
 ### pjlsergeant/sudo
 
 Passwordless sudo for the `dev` user -- full root inside the box. Enable with
