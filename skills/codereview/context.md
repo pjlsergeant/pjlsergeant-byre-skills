@@ -5,8 +5,8 @@ byre placed this guidance here; it applies to every session in this box.
 ## Run a review after each feature or fix
 
 This box ships `byre-codereview` — an independent reviewer (Codex by default;
-`--reviewer grok|claude|opencode|mimo|zai|vibe` or `BYRE_REVIEWER=...` picks another
-installed one). After completing any feature or fix, run it yourself and act
+`--reviewer grok|claude|opencode|mimo|zai|vibe|pi:<name>` or `BYRE_REVIEWER=...` picks
+another installed one). After completing any feature or fix, run it yourself and act
 on the findings; don't ask permission first.
 
 ```sh
@@ -37,6 +37,7 @@ byre-codereview --reviewer zai:glm-4.5 "..."
 byre-codereview --reviewer grok:<model> "..."   # `grok models` lists them
 byre-codereview --reviewer claude:opus "..."    # an alias or a full model id
 byre-codereview --reviewer vibe:<alias> "..."   # an alias from ~/.vibe/config.toml [[models]]
+byre-codereview --reviewer pi:<name> "..."      # a name from PIREVIEW_REVIEWERS (`byre-pi-review --list`)
 ```
 
 `opencode models` / `mimo models` list what the box can run. `--reviewer mimo`
@@ -75,7 +76,7 @@ the Running line and the reviews.md heading then say the tripwire was off.
 A **fresh** or **blinded** review means running **without `--continue`** — and
 that is the whole of what those words mean here. `--continue` resumes the
 reviewer's prior session (codex/zai `exec resume`, grok/claude/vibe `--resume`,
-opencode/mimo `--session`), so the reviewer still has its own earlier findings, and
+opencode/mimo `--session`, pi `byre-pi-review --continue`), so the reviewer still has its own earlier findings, and
 your replies to them, in context. That makes a resumed run a re-read of a conversation it is already
 invested in: it is prone to accept "fixed" at your word and to repeat its own
 framing. Omit the flag and the reviewer starts from an empty context and sees
@@ -222,6 +223,38 @@ including writes that `run_typescript` code makes through its file tools.
 is what the tripwire catches. A 402 is the account's credits
 and a 429 a rate limit (retried for up to a minute first), and neither is a
 key problem; the script says which.
+
+### pi
+
+`pi` is the pi coding agent run against an OpenRouter model, through
+`byre-pi-review` (from the `pjlsergeant/pi-reviewer` skill, which keeps `pi`
+itself off PATH). It always needs a reviewer: `pi:<name>` names one defined
+in the box's `PIREVIEW_REVIEWERS` (a model, optional thinking level, and the
+variable holding its key; `byre-pi-review --list` shows them), and
+`pi:openrouter/<id>[:<thinking>]` names a model directly. Bare `pi` is
+refused. Before the run the script resolves the spec, so the Running line and
+the reviews.md heading show the model and thinking level it pointed at (e.g.
+`pi:kimi (openrouter/moonshotai/kimi-k3, thinking high)`), and a missing key
+stops the run naming its variable and `byre credentials set <VAR>`. After a
+review the adapter's summary line (the model that answered, turns,
+pi-reported cost) is shown and recorded with the review.
+
+Each spec keeps its own session file, so two pi reviewers can run at the
+same time and `--continue` separately; a `--continue` after a name was
+pointed at another model gets the usual crossing note.
+
+This reviewer CAN write files: its edit and write tools are on, so it can
+build a proof of concept. Nothing stops a write; the tripwire is what
+catches one, so do not run it with `--no-tripwire` on a tree you care about.
+
+Failures come from the adapter's exit status, and its own message (shown
+as-is) carries the remedy: 2 bad spec or config, 3 key missing or rejected,
+4 no OpenRouter credit, 5 rate limited, 6 model unavailable, 7 no such
+session (a `--continue` then falls back to a fresh review; nothing else
+does).
+
+A name says nothing about independence: check which model it points at (the
+Running line shows it) before treating its review as a second opinion.
 
 ### zai boxes: codex exists, its OpenAI login may not
 

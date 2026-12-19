@@ -1,10 +1,10 @@
 [package]
 id = "pjlsergeant/codereview"
-version = "1.11.0"
+version = "1.12.0"
 kind = "skill"
 package_api = 1
 requires_byre = ">=0.1.10"
-description = "byre-codereview — the independent second-opinion review loop (codex, grok, claude, opencode, mimo, zai, vibe)."
+description = "byre-codereview — the independent second-opinion review loop (codex, grok, claude, opencode, mimo, zai, vibe, pi)."
 
 [build]
 apt = ["jq"] # codereview.sh parses codex --json, opencode/mimo --format json and vibe --output json output with jq
@@ -20,7 +20,7 @@ file = "context.md"
 [[package.files]]
 src = "codereview.sh"
 dest = "codereview.sh"
-sha256 = "2a45b6bd0113e96831be1d68b97b575e2e0a9db0d53f47df36ddfc7dc84668fa"
+sha256 = "269cb88b470274cdc11c01af42f2f99911df0b91be9f8f402b63bc66f6fb5ce8"
 
 [[package.files]]
 src = "codex-login.sh"
@@ -30,7 +30,7 @@ sha256 = "d5386ac892850a8d16ac52d99df0fe1a82f8a4bfb9730e5cf456b884d0b433e2"
 [[package.files]]
 src = "context.md"
 dest = "context.md"
-sha256 = "493e878dd098d3e872f83d4a374171c6993ac6a95cfa5d250933cd187e85430d"
+sha256 = "0a1d631fbdc4031db67dbbd1d4b2bad609988656bdd9d68a9fc749b93f92b10e"
 
 [[package.files]]
 src = "devlog-lib.sh"

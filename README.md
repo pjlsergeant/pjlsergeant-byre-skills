@@ -30,8 +30,10 @@ byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byr
 
 byre-codereview, the independent second-opinion review loop: enable with
 `skills = ["pjlsergeant/codereview"]`. Reviewers are codex (default), grok,
-claude, opencode, zai, mimo, and vibe, each taking a model as
-`<harness>:<model>` (e.g. `codex:gpt-5.6-sol`, `claude:opus`).
+claude, opencode, zai, mimo, vibe, and pi, each taking a model as
+`<harness>:<model>` (e.g. `codex:gpt-5.6-sol`, `claude:opus`); pi always
+takes a reviewer, `pi:<name>` from `PIREVIEW_REVIEWERS` or
+`pi:openrouter/<id>`, and needs `pjlsergeant/pi-reviewer`.
 
 ```
 byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.23/skills/codereview/skill.toml --digest sha256:891f7aac60d07b89e5e5606363f4ec15de2ca012b70173a013aa19346e199bcd
