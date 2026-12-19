@@ -247,10 +247,9 @@ This reviewer CAN write files: its edit and write tools are on, so it can
 build a proof of concept. Nothing stops a write; the tripwire is what
 catches one, so do not run it with `--no-tripwire` on a tree you care about.
 
-Failures come from the adapter's exit status, and its own message (shown
-as-is) carries the remedy: 2 bad spec or config, 3 key missing or rejected,
-4 no OpenRouter credit, 5 rate limited, 6 model unavailable, 7 no such
-session (a `--continue` then falls back to a fresh review; nothing else
+On failure the adapter's own message is shown as-is; it says what happened
+and the remedy. Exit statuses: 1 the run failed, 2 bad spec or config, 7 no
+such session (a `--continue` then falls back to a fresh review; nothing else
 does).
 
 A name says nothing about independence: check which model it points at (the

@@ -67,9 +67,8 @@ Usage:
                                            vibe:<alias>          (an alias from the box's
                                                                  ~/.vibe/config.toml [[models]];
                                                                  vibe has no --model flag)
-                                           pi:<name>             (a reviewer named in PIREVIEW_REVIEWERS;
-                                                                 'byre-pi-review --list' shows them)
-                                           pi:openrouter/<id>[:<thinking>]  (an OpenRouter model directly)
+                                           pi:<name> | pi:openrouter/<id>[:<thinking>]  (names from
+                                                                 PIREVIEW_REVIEWERS: 'byre-pi-review --list')
                                          bare mimo instead pins what byre-mimo-model resolves
                                          (MIMO_MODEL, or a Token Plan key's region) and names it
                                          zai reviews through the isolated Z.AI Codex home (GLM)
@@ -218,44 +217,26 @@ case "$HARNESS" in
     ;;
 esac
 
-# pi has no default reviewer: byre-pi-review needs a spec naming the model
-# (and through it the key), so a bare `pi` is a usage error, not a default.
-# A spec starting with '-' would reach the adapter as an option.
-if [ "$HARNESS" = pi ]; then
-  if [ -z "$MODEL" ]; then
-    echo "byre-codereview: --reviewer pi needs a reviewer: pi:<name> (a name from PIREVIEW_REVIEWERS;" >&2
-    echo "  'byre-pi-review --list' shows the configured reviewers) or pi:openrouter/<id>[:<thinking>]." >&2
-    exit 2
-  fi
-  case "$MODEL" in
-    -*)
-      echo "byre-codereview: pi reviewer spec '$MODEL' starts with '-'; name a reviewer or openrouter/<id>." >&2
-      exit 2
-      ;;
-  esac
+# pi has no default: the spec names the model and, through it, the key.
+if [ "$HARNESS" = pi ] && [ -z "$MODEL" ]; then
+  echo "byre-codereview: --reviewer pi needs a reviewer: pi:<name> ('byre-pi-review --list'" >&2
+  echo "  shows the configured reviewers) or pi:openrouter/<id>[:<thinking>]." >&2
+  exit 2
 fi
 
-# The command each harness runs. pi is the one whose command is not its
-# name: pjlsergeant/pi-reviewer ships the byre-pi-review adapter and keeps pi
-# itself off PATH, so a `pi` binary on PATH (someone's own pi) proves nothing.
+# pi runs through byre-pi-review; pjlsergeant/pi-reviewer keeps pi itself off
+# PATH, so a `pi` binary proves nothing.
 harness_cmd() { if [ "$1" = pi ]; then echo byre-pi-review; else echo "$1"; fi; }
 
 if ! command -v "$(harness_cmd "$HARNESS")" >/dev/null 2>&1; then
-  if [ "$HARNESS" = pi ]; then
-    echo "byre-codereview: byre-pi-review not found on PATH (the pi reviewer runs through it)." >&2
-    echo "  Add the pjlsergeant/pi-reviewer skill (skills = [\"pjlsergeant/pi-reviewer\", \"pjlsergeant/codereview\"]) and rebuild." >&2
-  else
-    echo "byre-codereview: $HARNESS not found on PATH." >&2
-    echo "  Add the $HARNESS skill (skills = [\"$HARNESS\", \"codereview\"]) and rebuild." >&2
-  fi
+  echo "byre-codereview: $(harness_cmd "$HARNESS") not found on PATH." >&2
+  skill="$HARNESS"; [ "$HARNESS" = pi ] && skill="pjlsergeant/pi-reviewer"
+  echo "  Add the $skill skill (skills = [\"$skill\", \"codereview\"]) and rebuild." >&2
   for other in codex grok claude opencode mimo zai vibe pi; do
     [ "$other" = "$HARNESS" ] && continue
     command -v "$(harness_cmd "$other")" >/dev/null 2>&1 || continue
-    if [ "$other" = pi ]; then
-      echo "  (pi is available: byre-codereview --reviewer pi:<name>; 'byre-pi-review --list' shows the names)" >&2
-    else
-      echo "  ($other is available: byre-codereview --reviewer $other)" >&2
-    fi
+    hint="$other"; [ "$other" = pi ] && hint="pi:<name>"
+    echo "  ($other is available: byre-codereview --reviewer $hint)" >&2
   done
   exit 127
 fi
@@ -417,67 +398,35 @@ if [ "$HARNESS" = vibe ]; then
   unset VIBE_MCP_SERVERS
 fi
 
-# pi pre-flight. byre-pi-review --resolve (no network call) turns the spec
-# into the model, thinking level and key variable a run would use, before
-# anything waits: a bad spec or config is refused here with the adapter's own
-# message, and a missing key is named here rather than after the Running line.
-# The adapter reports key_set only, never a key. The resolved model and
-# thinking then join $REVIEWER, which announce_*/record_review/save_session
-# read at call time (the bare-mimo precedent), so the Running line, the
-# reviews.md heading and session-file line 2 name what the spec pointed at
-# when it ran, and a --continue after a name was re-pointed at another model
-# warns (warn_cross_reviewer_resume). A literal spec already names its model,
-# so the label repeats only what the spec does not say.
+# pi pre-flight: --resolve (no network call) refuses a bad spec or a missing
+# key before anything waits. A name's resolved model joins $REVIEWER (the
+# bare-mimo precedent), so every label and session-file line 2 say what it
+# pointed at, and a --continue after it was re-pointed warns.
 PI_SPEC=""
-PI_KEY_VAR=""
 PI_SUMMARY=""
 if [ "$HARNESS" = pi ]; then
   PI_SPEC="$MODEL"
-  pi_err=$(mktemp)
-  pi_rc=0
-  pi_resolved=$(byre-pi-review --resolve "$PI_SPEC" 2> "$pi_err") || pi_rc=$?
-  pi_msg=$(cat "$pi_err"); rm -f "$pi_err"
-  if [ "$pi_rc" -ne 0 ]; then
-    [ -n "$pi_msg" ] && printf '%s\n' "$pi_msg" >&2
-    echo "byre-codereview: byre-pi-review could not resolve the reviewer '$PI_SPEC' (exit $pi_rc)." >&2
+  pi_resolved=$(byre-pi-review --resolve "$PI_SPEC") || {
+    echo "byre-codereview: byre-pi-review could not resolve the reviewer '$PI_SPEC'." >&2
     exit 2
-  fi
-  [ -n "$pi_msg" ] && printf '%s\n' "$pi_msg" >&2
-  # One jq call, fields joined by the ASCII unit separator: not whitespace,
-  # so an empty thinking stays its own field under read (tab-separated, read
-  # would merge it into the next). A field carrying any control character,
-  # or more than one object on stdout, is refused as the wrong shape.
-  if ! pi_fields=$(printf '%s' "$pi_resolved" | jq -er '
-        select(type == "object" and .version == 1
-               and (.model | type) == "string" and .model != ""
-               and ((.thinking | type) == "string" or .thinking == null)
-               and (.key_var | type) == "string" and (.key_set | type) == "boolean")
-        | [.model, (.thinking // ""), .key_var, (.key_set | tostring)]
-        | select(all(.[]; explode | all(. >= 32)))
-        | join("\u001f")' 2>/dev/null) \
-     || [[ "$pi_fields" == *$'\n'* ]]; then
-    echo "byre-codereview: byre-pi-review --resolve '$PI_SPEC' did not answer in the version-1 shape" >&2
-    echo "  this script reads; update pjlsergeant/pi-reviewer or pjlsergeant/codereview so they match." >&2
-    exit 2
-  fi
-  IFS=$'\x1f' read -r pi_model pi_thinking PI_KEY_VAR pi_key_set <<< "$pi_fields"
-  if ! [[ "$PI_KEY_VAR" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
-    echo "byre-codereview: byre-pi-review --resolve '$PI_SPEC' named no usable key variable." >&2
+  }
+  pi_fields=$(printf '%s' "$pi_resolved" \
+    | jq -er '(.model // ""), (.thinking // ""), (.key_var // ""), (.key_set | tostring)' 2>/dev/null) || pi_fields=""
+  { read -r pi_model; read -r pi_thinking; read -r pi_key_var; read -r pi_key_set; } <<< "$pi_fields" || true
+  if [ -z "$pi_model" ]; then
+    echo "byre-codereview: byre-pi-review --resolve '$PI_SPEC' gave no model; is pjlsergeant/pi-reviewer current?" >&2
     exit 2
   fi
   if [ "$pi_key_set" != true ]; then
-    echo "byre-codereview: the pi reviewer '$PI_SPEC' reads its OpenRouter key from $PI_KEY_VAR," >&2
-    echo "  which is not set in this box. Supply it with 'byre credentials set $PI_KEY_VAR'" >&2
+    echo "byre-codereview: the pi reviewer '$PI_SPEC' reads its OpenRouter key from $pi_key_var," >&2
+    echo "  which is not set in this box. Supply it with 'byre credentials set $pi_key_var'" >&2
     echo "  (or env_from_host), then relaunch the box." >&2
     exit 1
   fi
-  pi_detail=""
-  if [ "$PI_SPEC" = "$pi_model" ]; then
-    [ -n "$pi_thinking" ] && pi_detail="thinking $pi_thinking"
-  elif [ -z "$pi_thinking" ] || [ "$PI_SPEC" != "$pi_model:$pi_thinking" ]; then
-    pi_detail="$pi_model${pi_thinking:+, thinking $pi_thinking}"
-  fi
-  REVIEWER="pi:$PI_SPEC${pi_detail:+ ($pi_detail)}"
+  case "$PI_SPEC" in
+    openrouter/*) REVIEWER="pi:$PI_SPEC" ;;
+    *) REVIEWER="pi:$PI_SPEC ($pi_model${pi_thinking:+, thinking $pi_thinking})" ;;
+  esac
 fi
 
 # Persisted artifacts live in .byre-devlog/ at the repo root — a self-ignoring
@@ -521,11 +470,10 @@ LOG_FILE="$REVIEW_DIR/reviews.md"
 # vibe's ids are UUID-shaped too (lowercase 8-4-4-4-12 hex, though not
 # RFC-4122), so its own file is again what keeps codex's/claude's/grok's
 # threads out of its session store.
-# pi keys its file by SPEC, not by harness: each spec is its own reviewer (a
-# name can point at any model), so two pi reviewers can run side by side and
-# --continue each its own thread. Every character outside [A-Za-z0-9._-]
-# becomes _, which keeps a literal openrouter/<id> spec to one file name.
-# The ids are UUIDs this script mints (run_fresh_pi).
+# pi keys its file by SPEC, so two pi reviewers run and --continue side by
+# side: the spec made filename-safe, for reading, plus 8 hex of its sha256,
+# since the substitution alone maps openrouter/x:high and openrouter/x_high
+# to one name.
 case "$HARNESS" in
   codex)    SESSION_FILE="$REVIEW_DIR/.review-session" ;;
   grok)     SESSION_FILE="$REVIEW_DIR/.review-session-grok" ;;
@@ -538,7 +486,7 @@ case "$HARNESS" in
               SESSION_FILE="$REVIEW_DIR/.review-session-zai"
             fi ;;
   vibe)     SESSION_FILE="$REVIEW_DIR/.review-session-vibe" ;;
-  pi)       SESSION_FILE="$REVIEW_DIR/.review-session-pi-${PI_SPEC//[^A-Za-z0-9._-]/_}" ;;
+  pi)       SESSION_FILE="$REVIEW_DIR/.review-session-pi-${PI_SPEC//[^A-Za-z0-9._-]/_}-$(printf '%s' "$PI_SPEC" | sha256sum | cut -c1-8)" ;;
 esac
 
 # The reviewer string that started this harness's saved thread (line 2 of the
@@ -642,11 +590,8 @@ elif [ "${#FOCUS[@]}" -gt 0 ]; then
 Pay particular attention to: ${FOCUS[*]}"
 fi
 
-# The script's one EXIT trap. byre-pi-review takes the prompt as a file
-# (--prompt-file), which must not outlive the run on ANY path, failures and
-# interrupts included, so the trap goes in before that file exists. The
-# tripwire check (check_tripwire, below) runs only once its snapshot was
-# taken.
+# The script's one EXIT trap, installed before pi's prompt file exists so no
+# path leaves it behind; the tripwire check runs once its snapshot is taken.
 PROMPT_FILE=""
 unset PRE_STATE
 on_exit() {
@@ -815,8 +760,7 @@ record_review() {
   [ "$TRIPWIRE" = true ] || tripwire_tag=", no tripwire"
   route_tag=""
   [ "$ZAI_ROUTE" = openrouter ] && route_tag=", via OpenRouter"
-  # PI_SUMMARY (pi only): byre-pi-review's line naming the model that
-  # answered, the turns and the cost, between the heading and the findings.
+  # pi only: the adapter's summary line (model, turns, cost) under the heading.
   {
     printf '\n## %s (%s%s%s%s)%s\n\n' "$(date -u +%FT%TZ)" "$REVIEWER" "$route_tag" "$raw_tag" "$tripwire_tag" "$note"
     if [ -n "$PI_SUMMARY" ]; then printf '%s\n\n' "$PI_SUMMARY"; fi
@@ -2250,78 +2194,38 @@ report_failure_vibe() {
   echo "  Debug log: $DBG" >&2
 }
 
-# pi reviewer notes. pi runs through byre-pi-review, the adapter shipped by
-# pjlsergeant/pi-reviewer, which owns everything pi-specific: resolving the
-# spec (a PIREVIEW_REVIEWERS name or openrouter/<id>[:<thinking>]) to a model
-# and key, the reviewer's environment (only the key in use reaches it), its
-# tools, its session store (.byre-devlog/.pi-reviewer), and turning pi's
-# outcome into an exit status (pi itself exits 0 on provider errors). This
-# harness adds no isolation, key handling or tool restriction of its own.
-# - INDEPENDENCE: a name says nothing about the model; the pre-flight puts
-#   the resolved model on the Running line and in reviews.md.
-# - The reviewer CAN write: the adapter turns pi's edit and write tools on
-#   (so it can build a proof of concept), and bash can write anyway. The
+# pi reviewer notes. pi runs through byre-pi-review (pjlsergeant/pi-reviewer),
+# which owns everything pi-specific: resolving the spec to a model and key,
+# the reviewer's environment and tools, and its session store. This harness
+# adds no isolation or tool restriction of its own.
+# - The reviewer CAN write (pi's edit/write tools are on, and bash): the
 #   tripwire is what guards the tree.
-# - Streams: stdout is the review text only, so it goes straight to $OUT.
-#   stderr ($DBG) carries pi's warnings, the summary line (the model that
-#   answered, turns, pi-reported cost) and, on failure, the diagnosis with
-#   its remedy. Failure advice is that stderr plus the exit status, never a
-#   re-parse of pi's events: 0 ok; 2 usage/config; 3 key missing or
-#   rejected; 4 no credit (402); 5 rate limited (429); 6 model unavailable;
-#   7 --continue with no such session; 124 the adapter's own timeout (never
-#   asked for here); 1 anything else.
-# - DEADLINE: owned here, as for every harness, through run_reviewer_cmd;
-#   the adapter gets no --timeout. On expiry timeout(1) TERMs its own process
-#   group, which holds the adapter; pi runs in a group of its own, which the
-#   adapter then TERMs and, after PIREVIEW_KILL_GRACE seconds, KILLs, and it
-#   removes its temp config dir. timeout(1) KILLs the adapter 15s after its
-#   TERM (-k 15s), and an adapter KILLed mid-grace would leave pi's group
-#   running and its temp dir behind, so the adapter's grace (default 15) is
-#   set inside that window.
-# - SESSIONS: the id is minted here, a lowercase UUID (inside the adapter's
-#   id rule), so the session file is written without parsing any output. A
-#   fresh run always mints a new one: the adapter refuses an existing id.
-#   Only exit 7 on a resume falls back to a fresh run; a key, credit, rate or
-#   model failure would fail the same way fresh, so it is reported instead
-#   and the session kept for a later --continue.
-PI_KILL_GRACE=8
-
-pi_new_session_id() {
-  local id=""
-  id=$(cat /proc/sys/kernel/random/uuid 2>/dev/null) || id=$(uuidgen 2>/dev/null) || id=""
-  printf '%s' "$id" | tr '[:upper:]' '[:lower:]'
-}
-
-# Runs the adapter: $OUT = stdout (the review), $DBG = stderr. $@ = the
-# session options. Returns the adapter's exit status (or timeout's).
+# - stdout is the review only ($OUT); stderr ($DBG) carries the summary line
+#   and, on failure, what happened and the remedy, so failures show it as-is.
+# - Exit: 0 ok; 1 the run failed; 2 usage/config; 7 --continue with no such
+#   session, the only status that falls back to a fresh run.
+# - pi is the adapter's foreground child in the same process group, so
+#   run_reviewer_cmd's timeout reaches both.
+# - Session ids are UUIDs minted here, so nothing is parsed to save one.
 run_pi() {
-  local rc=0
-  run_reviewer_cmd env PIREVIEW_KILL_GRACE="$PI_KILL_GRACE" \
-      byre-pi-review "$@" --prompt-file "$PROMPT_FILE" "$PI_SPEC" \
-      < /dev/null > "$OUT" 2> "$DBG" || rc=$?
-  return "$rc"
+  run_reviewer_cmd byre-pi-review "$@" --prompt-file "$PROMPT_FILE" "$PI_SPEC" \
+    < /dev/null > "$OUT" 2> "$DBG"
 }
 
-# The adapter's summary line, kept in PI_SUMMARY for record_review and shown
-# on stderr. The last such line wins; none is not an error.
+# The summary line reads "... answered (...)", or "... answered, response
+# model X ..." when the provider reports one. None is not an error.
 pi_show_summary() {
-  PI_SUMMARY=$(awk '/^byre-pi-review: .* answered /{ l = $0 } END { if (l != "") print l }' "$DBG" 2>/dev/null || true)
+  PI_SUMMARY=$(awk '/^byre-pi-review: .* answered[ ,]/{ l = $0 } END { if (l != "") print l }' "$DBG" 2>/dev/null || true)
   if [ -n "$PI_SUMMARY" ]; then printf '%s\n' "$PI_SUMMARY" >&2; fi
 }
 
-pi_succeed() {
-  cat "$OUT"; pi_show_summary; record_review; cleanup
-}
+pi_succeed() { cat "$OUT"; pi_show_summary; record_review; cleanup; }
 
 run_fresh_pi() {
   rm -f "$SESSION_FILE"
   local sid rc=0
-  sid=$(pi_new_session_id)
-  if ! valid_session_id "$sid"; then
-    echo "byre-codereview: could not mint a session id for the pi reviewer" >&2
-    echo "  (neither /proc/sys/kernel/random/uuid nor uuidgen gave a UUID)." >&2
-    rm -f "$OUT" "$DBG"; exit 1
-  fi
+  sid=$({ cat /proc/sys/kernel/random/uuid 2>/dev/null || uuidgen; } | tr '[:upper:]' '[:lower:]') || true
+  valid_session_id "$sid" || { echo "byre-codereview: could not mint a session id (no uuid source)." >&2; exit 1; }
   announce_fresh
   run_pi --session-id "$sid" || rc=$?
   exit_if_timed_out "$rc" fresh
@@ -2342,44 +2246,21 @@ run_resume_pi() {
   announce_resume
   run_pi --continue --session-id "$sid" || rc=$?
   exit_if_timed_out "$rc" resume
-  if [ "$rc" -eq 0 ] && [ -s "$OUT" ]; then
-    pi_succeed; return 0
-  fi
+  if [ "$rc" -eq 0 ] && [ -s "$OUT" ]; then pi_succeed; return 0; fi
   if [ "$rc" -eq 7 ]; then
-    echo "byre-codereview: byre-pi-review has no session $sid for '$PI_SPEC' (exit 7) --" >&2
-    echo "  falling back to a fresh review." >&2
+    echo "byre-codereview: byre-pi-review has no such session -- falling back to a fresh review." >&2
     rm -f "$SESSION_FILE"; run_fresh_pi; return 0
   fi
+  # Any other failure would fail fresh too; the session stays for a retry.
   [ -s "$OUT" ] && cat "$OUT" >&2
   report_failure_pi "$rc"
-  echo "  The session is kept: a later --continue retries the same thread." >&2
   rm -f "$OUT"; exit 1
 }
 
-# The adapter's stderr already holds the diagnosis and its remedy, so it is
-# shown whole, indented, and the exit status adds one line saying which kind
-# of failure it was. No pattern matching on pi's output: the adapter
-# classified it.
+# The adapter's stderr already says what happened and what to do.
 report_failure_pi() {
-  local rc="$1"
   if [ -s "$DBG" ]; then sed 's/^/  /' "$DBG" >&2; fi
-  case "$rc" in
-    0) echo "byre-codereview: byre-pi-review exited 0 but printed no review." ;;
-    2) echo "byre-codereview: byre-pi-review refused the reviewer '$PI_SPEC' or its configuration (exit 2)." ;;
-    3) echo "byre-codereview: OpenRouter has no usable key for '$PI_SPEC' (exit 3): $PI_KEY_VAR is missing"
-       echo "  or was rejected. Replace it where the box gets it ('byre credentials set $PI_KEY_VAR'"
-       echo "  or env_from_host), then relaunch the box." ;;
-    4) echo "byre-codereview: OpenRouter refused for lack of credits (exit 4, 402). Not a key problem:"
-       echo "  add credits at openrouter.ai, or use another reviewer." ;;
-    5) echo "byre-codereview: OpenRouter rate-limited the review (exit 5, 429). Not a key problem:"
-       echo "  retry later, or use another reviewer." ;;
-    6) echo "byre-codereview: the model '$pi_model' is not available on OpenRouter (exit 6). Check the id"
-       echo "  at openrouter.ai/models, or point the reviewer at another model in PIREVIEW_REVIEWERS"
-       echo "  ('byre-pi-review --list' shows the configured reviewers)." ;;
-    7) echo "byre-codereview: byre-pi-review has no such session (exit 7)." ;;
-    *) echo "byre-codereview: review failed (byre-pi-review exit $rc)." ;;
-  esac >&2
-  echo "  Adapter stderr kept at: $DBG" >&2
+  echo "byre-codereview: the pi review failed (byre-pi-review exit $1). Adapter stderr: $DBG" >&2
 }
 
 # Chooses which ADVICE a run that has ALREADY failed prints. Nothing here can

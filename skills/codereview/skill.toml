@@ -20,7 +20,7 @@ file = "context.md"
 [[package.files]]
 src = "codereview.sh"
 dest = "codereview.sh"
-sha256 = "269cb88b470274cdc11c01af42f2f99911df0b91be9f8f402b63bc66f6fb5ce8"
+sha256 = "a667239a789b173defbe325af3ae0f430c9c6a233370a8ccce967b891b5b1012"
 
 [[package.files]]
 src = "codex-login.sh"
@@ -30,7 +30,7 @@ sha256 = "d5386ac892850a8d16ac52d99df0fe1a82f8a4bfb9730e5cf456b884d0b433e2"
 [[package.files]]
 src = "context.md"
 dest = "context.md"
-sha256 = "0a1d631fbdc4031db67dbbd1d4b2bad609988656bdd9d68a9fc749b93f92b10e"
+sha256 = "729fcb29a5304e82a81670e2121d20646cee792fe5048f9893ea0495818bec1e"
 
 [[package.files]]
 src = "devlog-lib.sh"
