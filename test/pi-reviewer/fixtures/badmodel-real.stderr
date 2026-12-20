@@ -1,0 +1,2 @@
+Warning: No project session found with id 'badmodel'; creating a new session with that id.
+Warning: Model "nonexistent/model-zzz" not found for provider "openrouter". Using custom model id.

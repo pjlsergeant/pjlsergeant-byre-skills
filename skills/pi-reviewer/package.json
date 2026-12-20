@@ -1,0 +1,10 @@
+{
+  "name": "byre-pi-reviewer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pinned install of the pi coding agent for byre-pi-review.",
+  "license": "MIT",
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "1.10.0"
+  }
+}

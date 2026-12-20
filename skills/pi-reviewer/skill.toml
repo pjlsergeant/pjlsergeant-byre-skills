@@ -1,0 +1,129 @@
+# Evidence status. LIVE-verified against pi 1.10.0 (npm
+# @earendil-works/pi-coding-agent, run outside byre in the authoring box,
+# 2026-12-19):
+# - `npm ci --ignore-scripts` of the shipped lockfile into a temp prefix,
+#   then `pi --version`.
+# - byre-pi-review end to end against that pi with a bogus key: every flag
+#   below accepted, -e builtin:codemode included; the 401 reported with its
+#   hint; TERM during a run leaves no process behind.
+# - PI_OFFLINE=1 still reaching OpenRouter.
+# - pi's new-session warning on a fresh id, which byre-pi-review relies on.
+# - With a real key (run by the package author): a 30-turn tool-using review,
+#   its --continue, an invalid model id (400), and a codemode call. Those
+#   streams are the tests' real-* fixtures.
+# - Against a local fake endpoint with PI_OFFLINE=1: with rg absent, the grep
+#   tool fails and nothing is fetched; Debian's `fdfind` serves the find tool.
+# SOURCE-verified: PI_TELEMETRY is no longer read (removed in 1.7.0).
+# NOT exercised:
+# - OpenRouter's 402/429/404 texts (the hints key only on the leading code);
+# - the image build (the RUN lines were simulated in bash, both Node branches);
+# - the arm64 Node tarball;
+# - openrouter.ai through byre's firewall.
+
+[package]
+id = "pjlsergeant/pi-reviewer"
+version = "1.0.0"
+kind = "skill"
+package_api = 1
+requires_byre = ">=1.3.0"
+description = "byre-pi-review: the pi coding agent (pinned 1.10.0, private) as a headless code reviewer on OpenRouter models; it can write files, so the caller checks the tree. Reviewers are named in PIREVIEW_REVIEWERS."
+
+[build]
+# curl + ca-certificates + xz-utils: the Node download below, when the base
+# has no usable Node (the tarballs are .tar.xz). jq: byre-pi-review parses
+# PIREVIEW_REVIEWERS and pi's JSON event stream with it. ripgrep + fd-find: pi's grep and
+# find tools run rg and fd (or Debian's fdfind); without them those tools
+# fail, since PI_OFFLINE stops pi downloading its own copies. git: the
+# reviewer reads the change with git diff/log.
+apt = ["curl", "ca-certificates", "xz-utils", "jq", "ripgrep", "fd-find", "git"]
+# package.json + package-lock.json: pi pinned at 1.10.0 with every
+# transitive dependency pinned by the lockfile, installed with `npm ci` into
+# a private prefix. Nothing named `pi` goes on PATH: the in-box agent should
+# reach pi only through the adapter's isolation.
+files = { "byre-pi-review" = "/usr/local/bin/byre-pi-review", "package.json" = "/usr/local/lib/byre-pi-reviewer/package.json", "package-lock.json" = "/usr/local/lib/byre-pi-reviewer/package-lock.json" }
+dockerfile = [
+  # Node: pi needs >=22.19 (its package.json engines). A base whose Node on
+  # PATH is already >=22.19 with npm keeps it. Anything else gets Node 22
+  # from nodejs.org's latest-v22.x dist into the PRIVATE prefix
+  # /usr/local/lib/byre-pi-reviewer/node-dist -- byre's gemini skill's
+  # source and checksum check (the filename discovered from SHASUMS256.txt,
+  # the tarball verified against it), but not its /usr/local target: a base
+  # Node 20 (Debian's, or a template's) belongs to the user's toolchain and
+  # stays as it is. Either way /usr/local/lib/byre-pi-reviewer/node links to
+  # the Node pi runs on, so byre-pi-review never depends on PATH order at
+  # runtime. The version is read with process.exit, not node -p, whose
+  # output FORCE_COLOR can colour.
+  "RUN d=/usr/local/lib/byre-pi-reviewer \\",
+  " && if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 \\",
+  "      && node -e 'const [a,b]=process.versions.node.split(\".\").map(Number);process.exit(a>22||(a===22&&b>=19)?0:1)' 2>/dev/null; then \\",
+  "      echo \"pi-reviewer skill: using the base image's node $(node --version)\" \\",
+  "      && ln -sfn \"$(readlink -f \"$(command -v node)\")\" \"$d/node\"; \\",
+  "    else \\",
+  "      arch=$(dpkg --print-architecture) \\",
+  "      && case \"$arch\" in amd64) narch=x64 ;; arm64) narch=arm64 ;; *) echo \"pi-reviewer skill: unsupported arch $arch\" >&2; exit 1 ;; esac \\",
+  "      && mkdir -p /tmp/pi-node \"$d/node-dist\" \\",
+  "      && curl -fsSL https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt -o /tmp/pi-node/SHASUMS256.txt \\",
+  "      && f=$(grep -o \"node-v22[0-9A-Za-z.-]*-linux-$narch.tar.xz\" /tmp/pi-node/SHASUMS256.txt | head -1) \\",
+  "      && curl -fsSL \"https://nodejs.org/dist/latest-v22.x/$f\" -o \"/tmp/pi-node/$f\" \\",
+  "      && (cd /tmp/pi-node && grep \" $f$\" SHASUMS256.txt | sha256sum -c -) \\",
+  "      && tar -xJf \"/tmp/pi-node/$f\" -C \"$d/node-dist\" --strip-components=1 \\",
+  "      && ln -sfn node-dist/bin/node \"$d/node\" \\",
+  "      && rm -rf /tmp/pi-node; \\",
+  "    fi",
+  # pi itself. npm runs on the Node chosen above (its bin dir first on PATH,
+  # since npm's own shebang is `env node`). --ignore-scripts: no dependency
+  # needs an install script to run (verified: pi starts after an
+  # --ignore-scripts install), and none should run at build. The cache is a
+  # throwaway dir so nothing of npm's lands in the image.
+  "RUN d=/usr/local/lib/byre-pi-reviewer \\",
+  " && cd \"$d\" \\",
+  " && PATH=\"$(dirname \"$(readlink -f \"$d/node\")\"):$PATH\" npm ci --ignore-scripts --no-audit --no-fund --cache /tmp/pi-npm-cache \\",
+  " && rm -rf /tmp/pi-npm-cache",
+  # Fail the BUILD loudly if the package layout moves, or pi cannot start on
+  # this Node. The agent dir points at a throwaway path, though --version
+  # writes none today.
+  "RUN d=/usr/local/lib/byre-pi-reviewer \\",
+  " && test -f \"$d/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js\" \\",
+  " && PI_OFFLINE=1 PI_CODING_AGENT_DIR=/tmp/pi-smoke \"$d/node\" \"$d/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js\" --version \\",
+  " && rm -rf /tmp/pi-smoke",
+  "RUN chmod 0755 /usr/local/bin/byre-pi-review",
+]
+
+[runtime]
+# byre holds each env_docs value to one line, <=300 bytes; the longer
+# guidance lives in context.md.
+env_docs.PIREVIEW_REVIEWERS = "JSON naming reviewers for byre-pi-review, e.g. {\"kimi\":{\"model\":\"openrouter/moonshotai/kimi-k2\",\"key\":\"KIMI_OPENROUTER_KEY\"}}. key is a variable NAME, never a key. Not a secret: a plain [env] value."
+env_docs.PIREVIEW_OPENROUTER_API_KEY = "OpenRouter key for byre-pi-review reviewers without their own key field; set via byre credentials set or env_from_host, never [env]. The generic OPENROUTER_API_KEY is never read."
+# openrouter.ai: every model call (pi's openrouter provider), and the model
+# list (/api/v1/models, no key needed) the setup guidance in context.md uses.
+# Nothing else at runtime: PI_OFFLINE stops pi's startup calls to pi.dev and
+# its rg/fd downloads from github.com. The build-time
+# downloads (nodejs.org, registry.npmjs.org) need no entry: egress applies to
+# the running box, not to the image build.
+egress = ["openrouter.ai"]
+
+[context]
+file = "context.md"
+
+# Distribution payload list -- generated by `byre skill pack`.
+[[package.files]]
+src = "byre-pi-review"
+dest = "byre-pi-review"
+sha256 = "8dfdca495a06c1415ff2b6714648aef22ff248c5b2a630c4cf40ad7c3f07d509"
+executable = true
+
+[[package.files]]
+src = "context.md"
+dest = "context.md"
+sha256 = "09a039bb67479d380f3541e87d8a5f0882be9849f29ebfa25cd4815858ebb9e8"
+
+[[package.files]]
+src = "package-lock.json"
+dest = "package-lock.json"
+sha256 = "e2d2f89d4c5845b915fbbb24157407579e47bca0b30974da189f39eb119f7fa2"
+
+[[package.files]]
+src = "package.json"
+dest = "package.json"
+sha256 = "0a956eb036faeb9a03eb2f31c63f75d9903a60f91e955082682c625cf75a0a44"
+

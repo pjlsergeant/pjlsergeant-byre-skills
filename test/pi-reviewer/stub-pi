@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# A stand-in for pi, selected with PIREVIEW_PI_BIN. It records its argv and
+# environment in $STUB_LOG, prints pi's "new session" note as pi 1.10.0 does
+# when no session file carries the id, and replays $STUB_FIXTURE (stdout),
+# $STUB_STDERR (stderr) and $STUB_EXIT. STUB_FORCE_NEW=1 prints the note
+# regardless; STUB_NO_NOTE=1 never prints it. STUB_BG=1 leaves a background sleep behind; STUB_HANG=1 starts
+# one in its own session and never exits. Their PIDs go to $STUB_LOG/pids.
+log=${STUB_LOG:?}
+printf '%s\n' "$@" >"$log/argv"
+env >"$log/env"
+sdir= sid= adir=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --session-dir) sdir=$2; shift ;;
+    --session-id) sid=$2; shift ;;
+    --agent-dir) adir=$2; shift ;;
+    --) break ;;
+  esac
+  shift
+done
+echo "$adir" >"$log/agent_dir"
+if [ "${STUB_NO_NOTE:-}" = 1 ]; then :
+elif [ "${STUB_FORCE_NEW:-}" = 1 ] || ! compgen -G "$sdir/*_$sid.jsonl" >/dev/null; then
+  echo "Warning: No project session found with id '$sid'; creating a new session with that id." >&2
+  echo "{\"type\":\"session\",\"id\":\"$sid\"}" >"$sdir/2026-12-19T00-00-00-000Z_$sid.jsonl"
+fi
+if [ "${STUB_BG:-}" = 1 ]; then sleep 300 </dev/null >/dev/null 2>&1 & echo "$!" >"$log/pids"; fi
+if [ "${STUB_HANG:-}" = 1 ]; then
+  setsid sleep 300 </dev/null >/dev/null 2>&1 &
+  echo "$$ $!" >"$log/pids"
+  sleep 300
+fi
+[ -z "${STUB_FIXTURE:-}" ] || cat "$STUB_FIXTURE"
+[ -z "${STUB_STDERR:-}" ] || cat "$STUB_STDERR" >&2
+exit "${STUB_EXIT:-0}"

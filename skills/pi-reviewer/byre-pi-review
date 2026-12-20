@@ -1,0 +1,275 @@
+#!/usr/bin/env bash
+# byre-pi-review -- run the pi coding agent once, headless, as a code reviewer
+# on an OpenRouter model, and print its final answer. It holds no review
+# prompt: the caller supplies it.
+#
+#   byre-pi-review [--session-id ID [--continue]] <reviewer> (--prompt-file F | -- words...)
+#   byre-pi-review --resolve <reviewer>   # what would run, as JSON; no network
+#   byre-pi-review --list                 # configured reviewers; no network
+#
+# <reviewer> is a name from PIREVIEW_REVIEWERS or a literal
+# openrouter/<id>[:<thinking>]. PIREVIEW_REVIEWERS is a JSON object of
+#   "name": {"model": "openrouter/<id>", "thinking": "<level>", "key": "<VAR>"}
+# where thinking (off|minimal|low|medium|high|xhigh|max) and key are optional.
+# key is the NAME of the variable holding that reviewer's OpenRouter key;
+# without it the key comes from PIREVIEW_OPENROUTER_API_KEY. The generic
+# OPENROUTER_API_KEY is never read: other tools use it for other accounts.
+#
+# Without --session-id an id is generated and printed as `session: ID`.
+# --continue resumes the session --session-id names. Sessions live in
+# <git toplevel or cwd>/.byre-devlog/.pi-reviewer/sessions.
+#
+# stdout: the final answer. stderr: pi's warnings and a summary line naming
+# the model that answered. Exit: 0 ok; 1 the run failed (the message says
+# why); 2 usage or configuration; 7 --continue with no such session.
+#
+# The reviewer can write files (edit, write and bash are on, so it can build
+# a proof of concept); checking the tree afterwards is the caller's job. For a
+# deadline, wrap the command: `timeout 10m byre-pi-review ...`.
+set -uo pipefail
+umask 077  # sessions hold the reviewer's tool output
+
+prog=byre-pi-review
+lib=/usr/local/lib/byre-pi-reviewer
+die() { local code=$1; shift; printf '%s: %s\n' "$prog" "$*" >&2; exit "$code"; }
+usage() { awk 'NR == 1 { next } !/^#/ { exit } { sub(/^# ?/, ""); print }' "$0"; }
+
+# ---- arguments --------------------------------------------------------------
+mode=run reviewer= session_id= continue_run= prompt_file= have_words= extra=
+words=()
+while [ $# -gt 0 ]; do
+  case $1 in
+    -h|--help) usage; exit 0 ;;
+    --resolve) mode=resolve ;;
+    --list) mode=list ;;
+    --continue) continue_run=1 extra=1 ;;
+    --session-id) [ -n "${2:-}" ] || die 2 "--session-id needs a value."; session_id=$2 extra=1; shift ;;
+    --prompt-file) [ -n "${2:-}" ] || die 2 "--prompt-file needs a value."; prompt_file=$2 extra=1; shift ;;
+    --) shift; have_words=1 extra=1; words=("$@"); break ;;
+    -*) die 2 "unknown option '$1' (see --help)." ;;
+    *) [ -z "$reviewer" ] || die 2 "unexpected argument '$1': the prompt goes after '--' or in --prompt-file."
+       reviewer=$1 ;;
+  esac
+  shift
+done
+case $mode in
+  list) [ -z "$reviewer$extra" ] || die 2 "--list takes no other arguments." ;;
+  resolve) [ -z "$extra" ] || die 2 "--resolve takes only a reviewer." ;;
+esac
+[ "$mode" = list ] || [ -n "$reviewer" ] || die 2 "no reviewer given (a name from PIREVIEW_REVIEWERS or openrouter/<id>)."
+
+# ---- PIREVIEW_REVIEWERS -----------------------------------------------------
+# The whole value is checked, so a typo in any reviewer shows up on the first
+# run. Errors never quote the value or a model or key field: any could hold
+# a key pasted in the wrong place.
+parsed=$(jq -nr '
+  def levels: ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
+  def problem($n; $v):
+    "PIREVIEW_REVIEWERS entry \u0027\($n)\u0027: " as $p
+    | if ($n | test("^[A-Za-z0-9][A-Za-z0-9._-]*$") | not) then "PIREVIEW_REVIEWERS name \u0027\($n)\u0027 must be letters, digits, ., _ or -"
+      elif ($v | type) != "object" then $p + "must be a JSON object"
+      elif ($v | keys - ["model", "thinking", "key"] | length) > 0 then $p + "unknown field(s) \($v | keys - ["model", "thinking", "key"] | join(", "))"
+      elif ($v.model | type) != "string" then $p + "model must be a string"
+      elif ($v.model | test("^openrouter/[^[:space:]]+$") | not) then $p + "model must be openrouter/<id> (its value is not shown)"
+      elif ($v | has("thinking")) and (any(levels[]; . == $v.thinking) | not) then $p + "thinking must be one of \(levels | join(", "))"
+      elif ($v | has("key")) and (($v.key | type) != "string" or ($v.key | test("^[A-Za-z_][A-Za-z0-9_]*$") | not)) then $p + "key must be the NAME of the variable holding the key (its value is not shown)"
+      elif $v.key == "OPENROUTER_API_KEY" then $p + "key may not be OPENROUTER_API_KEY, a generic name other tools use"
+      else empty end;
+  ($ENV.PIREVIEW_REVIEWERS // "") as $raw
+  | if ($raw | test("^\\s*$")) then empty
+    else (try ($raw | fromjson) catch null) as $b
+    | if ($b | type) != "object" then "!\tPIREVIEW_REVIEWERS is not a JSON object (its text is not shown)"
+      else ([$b | to_entries[] | problem(.key; .value)] | first) as $e
+      | if $e then "!\t\($e)"
+        else $b | to_entries[] | [.key, .value.model, .value.thinking // "-", .value.key // "-"] | join("\t") end
+      end
+    end')
+case $parsed in '!'$'\t'*) die 2 "${parsed#!$'\t'}." ;; esac  # no valid name starts with !
+declare -A rv_model=() rv_thinking=() rv_key=()
+names=()
+while IFS=$'\t' read -r name model thinking key; do
+  [ -n "$name" ] || continue
+  names+=("$name")
+  rv_model[$name]=$model rv_thinking[$name]=${thinking#-} rv_key[$name]=${key#-}
+done <<<"$parsed"
+
+key_state() { [ -n "${!1:-}" ] && echo "key set" || echo "key MISSING"; }
+if [ "$mode" = list ]; then
+  [ ${#names[@]} -gt 0 ] || echo "No reviewers configured in PIREVIEW_REVIEWERS; a literal openrouter/<id> still works with the default key."
+  for name in "${names[@]}"; do
+    kv=${rv_key[$name]:-PIREVIEW_OPENROUTER_API_KEY}
+    printf '%-16s %-44s %-8s %-32s %s\n' "$name" "${rv_model[$name]}" "${rv_thinking[$name]:--}" "$kv" "$(key_state "$kv")"
+  done
+  echo "default key PIREVIEW_OPENROUTER_API_KEY: $(key_state PIREVIEW_OPENROUTER_API_KEY)"
+  exit 0
+fi
+
+# ---- the reviewer -------------------------------------------------------------
+if [ -n "${rv_model[$reviewer]+set}" ]; then
+  model=${rv_model[$reviewer]} thinking=${rv_thinking[$reviewer]}
+  key_var=${rv_key[$reviewer]:-PIREVIEW_OPENROUTER_API_KEY}
+elif [[ $reviewer == openrouter/* ]]; then
+  # A trailing :<level> is the thinking level; other colon suffixes
+  # (`:free`, `:nitro`) are part of OpenRouter's model id.
+  model=$reviewer thinking= key_var=PIREVIEW_OPENROUTER_API_KEY
+  case " off minimal low medium high xhigh max " in *" ${reviewer##*:} "*)
+    [[ $reviewer == *:* ]] && model=${reviewer%:*} thinking=${reviewer##*:} ;;
+  esac
+  [[ $model =~ ^openrouter/[^[:space:]]+$ ]] || die 2 "reviewer '$reviewer' has no model id after openrouter/."
+else
+  die 2 "unknown reviewer '$reviewer': not a name in PIREVIEW_REVIEWERS (${names[*]:-none defined}) and not openrouter/<id>."
+fi
+key=${!key_var:-}
+
+if [ "$mode" = resolve ]; then
+  jq -cn --arg r "$reviewer" --arg m "$model" --arg t "$thinking" --arg k "$key_var" \
+    --argjson s "$([ -n "$key" ] && echo true || echo false)" \
+    '{version: 1, reviewer: $r, model: $m, thinking: $t, key_var: $k, key_set: $s}'
+  exit 0
+fi
+
+# ---- prompt, session, key -----------------------------------------------------
+if [ -n "$prompt_file" ]; then
+  [ -z "$have_words" ] || die 2 "give the prompt once: --prompt-file or words after '--'."
+  prompt=$(cat -- "$prompt_file") || die 2 "cannot read --prompt-file '$prompt_file'."
+else
+  prompt="${words[*]}"
+fi
+[ -n "${prompt//[[:space:]]/}" ] || die 2 "no prompt: pass --prompt-file F or '-- prompt words'."
+
+if [ -n "$session_id" ]; then
+  [[ $session_id =~ ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$ ]] && [ ${#session_id} -le 64 ] \
+    || die 2 "invalid --session-id '$session_id': up to 64 letters, digits, '.', '_', '-', starting and ending with a letter or digit."
+fi
+[ -z "$continue_run" ] || [ -n "$session_id" ] || die 2 "--continue needs --session-id."
+top=$(git rev-parse --show-toplevel 2>/dev/null) || top=$PWD
+state_dir=$top/.byre-devlog/.pi-reviewer
+session_dir=$state_dir/sessions
+mkdir -p "$session_dir" || die 2 "cannot create '$session_dir'."
+[ -e "$state_dir/.gitignore" ] || printf '*\n' >"$state_dir/.gitignore"
+if compgen -G "$session_dir/*_$session_id.jsonl" >/dev/null; then
+  [ -n "$continue_run" ] || die 2 "session id '$session_id' already exists; use --continue, or a new id."
+else
+  [ -z "$continue_run" ] || die 7 "--continue: no session '$session_id' in $session_dir."
+fi
+
+[ -n "$key" ] || die 2 "no OpenRouter key: $key_var is unset or empty. Set it on the host with: byre credentials set $key_var"
+# pi's HTTP layer rejects such a key with an error that quotes it whole.
+[[ ! $key =~ [[:space:][:cntrl:]] ]] \
+  || die 2 "the key in $key_var contains whitespace or control characters (not shown); set it again with: byre credentials set $key_var"
+redact() { local s=$1; printf '%s' "${s//"$key"/[redacted]}"; }
+
+uuid() { cat /proc/sys/kernel/random/uuid 2>/dev/null || echo "$(date +%s)-$RANDOM$RANDOM-$$"; }
+if [ -z "$session_id" ]; then
+  session_id=pr-$(uuid)
+  echo "session: $session_id" >&2
+fi
+
+# ---- run pi -------------------------------------------------------------------
+if [ -n "${PIREVIEW_PI_BIN:-}" ]; then pi=("$PIREVIEW_PI_BIN")
+else pi=("$lib/node" "$lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js"); fi
+[ -x "${pi[0]}" ] || die 1 "pi is not installed at '${pi[0]}'."
+
+# A fresh config dir per run: the reviewed repo's author can write anywhere in
+# the workspace, so a persistent one there could carry planted settings in.
+agent_dir=$(mktemp -d) && events=$(mktemp) && errs=$(mktemp) || die 1 "mktemp failed."
+marker=$(uuid)
+# pi's bash tool starts commands in their own session, so a command left in
+# the background outlives pi. Everything pi starts inherits PIREVIEW_RUN;
+# on any exit (bash runs this trap on TERM and INT too) those processes are
+# stopped by PID.
+sweep() {
+  local pids i
+  marked() { grep -lzxF "PIREVIEW_RUN=$marker" /proc/[0-9]*/environ 2>/dev/null | cut -d/ -f3; }
+  pids=$(marked); [ -n "$pids" ] || return 0
+  kill -TERM $pids 2>/dev/null
+  for i in 1 2 3 4 5 6 7 8 9 10; do sleep 0.2; pids=$(marked); [ -n "$pids" ] || return 0; done
+  kill -KILL $pids 2>/dev/null
+}
+trap 'sweep; rm -rf -- "$agent_dir" "$events" "$errs"' EXIT
+
+args=(--mode json --model "$model")
+[ -z "$thinking" ] || args+=(--thinking "$thinking")
+# edit/write on so the reviewer can build a proof of concept; codemode is pi's
+# sandboxed tool-calling JavaScript. No MCP, no extensions but codemode, no
+# skills, templates, themes or trust-gated .pi/ config, and no AGENTS.md /
+# CLAUDE.md as instructions: the author under review writes those.
+args+=(--tools read,grep,find,ls,bash,edit,write,codemode --no-mcp -ne -e builtin:codemode
+  -ns -np --no-themes -na -nc --agent-dir "$agent_dir" --session-dir "$session_dir"
+  --session-id "$session_id" -- "$prompt")
+
+# The child gets its key as OPENROUTER_API_KEY (exported, so never on argv),
+# and loses pi's session pointers from any authoring pi above it, PIREVIEW_*,
+# and every reviewer's key variable. PI_OFFLINE stops pi's startup calls and
+# rg/fd downloads (model calls still go through).
+strip=(PI_CODING_AGENT_DIR PI_CODING_AGENT_SESSION_DIR PI_MODEL PI_PROVIDER PI_REASONING_LEVEL)
+while IFS= read -r v; do case $v in PI_SESSION_*|PIREVIEW_*) strip+=("$v") ;; esac; done < <(compgen -e)
+for name in "${names[@]}"; do [ -z "${rv_key[$name]}" ] || strip+=("${rv_key[$name]}"); done
+(
+  for v in "${strip[@]}"; do unset "$v"; done
+  export OPENROUTER_API_KEY="$key" PI_SKIP_VERSION_CHECK=1 PI_OFFLINE=1 \
+    PI_CACHE_RETENTION=long PIREVIEW_RUN="$marker"
+  exec "${pi[@]}" "${args[@]}"
+) </dev/null >"$events" 2>"$errs"
+status=$?
+
+# ---- result -------------------------------------------------------------------
+new_note="Warning: No project session found with id '$session_id'"
+pi_warnings() {
+  local s; s=$(grep -vF "$new_note" "$errs" | sed 's/^/  pi: /')
+  [ -z "$s" ] || printf '%s\n' "$(redact "$s")" >&2
+}
+[ "$status" -eq 0 ] || { pi_warnings; die 1 "pi exited $status (session $session_id)."; }
+if [ -n "$continue_run" ] && grep -qF "$new_note" "$errs"; then
+  die 7 "--continue: pi did not find session '$session_id' and started a new one; its answer is withheld."
+fi
+if [ -z "$continue_run" ] && ! grep -qF "$new_note" "$errs"; then
+  die 2 "session id '$session_id' already exists and pi resumed it; its answer is withheld. Use --continue, or a new id."
+fi
+
+summary=$(jq -nR '
+  [inputs | select(test("\\S")) | (fromjson? // "BAD")] as $raw
+  | [$raw[] | objects] as $ev
+  | ([$ev[] | select(.type == "message_end" and .message.role == "assistant") | .message]) as $am
+  | ($am | last) as $m
+  | {invalid: ([$raw[] | strings] | length),
+     ok_end: (($ev | last) as $t | $t.type == "agent_settled" and $t.aborted == false),
+     turns: ([$ev[] | select(.type == "turn_end")] | length),
+     cost: ([$am[] | .usage.cost.total // 0 | numbers] | add // 0),
+     found: ($m != null), stop: ($m.stopReason // ""),
+     error: ($m.errorMessage // "" | gsub("\\s+"; " ") | sub("^ | $"; ""; "g")),
+     who: "\($m.provider // "?")/\($m.model // "?")",
+     resp: (if $m.responseModel then ", response model \($m.responseModel)" else "" end),
+     text: ([($m.content // [])[] | select(.type == "text") | .text] | join("\n"))}' <"$events") \
+  || die 1 "could not read pi's event stream (session $session_id)."
+get() { jq -r --arg f "$1" '.[$f]' <<<"$summary"; }
+[ "$(get found)" = true ] || { pi_warnings; die 1 "pi produced no assistant message (session $session_id)."; }
+line() {
+  printf '%s: %s %s%s (requested %s%s), %s turn(s), pi-reported cost $%s, session %s\n' "$prog" \
+    "$(get who)" "$1" "$(get resp)" "$model" "${thinking:+, thinking $thinking}" "$(get turns)" \
+    "$(LC_ALL=C printf '%.4f' "$(get cost)")" "$session_id" >&2
+}
+fail() { line ran; pi_warnings; die 1 "$(redact "$*")"; }
+
+stop=$(get stop)
+if [ "$stop" != stop ]; then
+  err=$(redact "$(get error)"); err=${err:0:400}  # redacted whole, then cut
+  case $err in
+    401*) hint=" -- the key in $key_var was rejected; set it with: byre credentials set $key_var" ;;
+    402*) hint=" -- the OpenRouter account has no credit; fund it (a new key will not help)" ;;
+    429*) hint=" -- rate limited; retry later or use another reviewer" ;;
+    400*|404*) hint=" -- check the model id '$model' at https://openrouter.ai/models" ;;
+    *) hint= ;;
+  esac
+  [ "$stop" != length ] || fail "the reply was truncated (stopReason length)."
+  fail "the run ended with stopReason '$stop'${err:+: $err}$hint"
+fi
+[ "$(get invalid)" = 0 ] || fail "pi's event stream has lines that are not JSON; the answer is withheld."
+[ "$(get ok_end)" = true ] || fail "pi's event stream does not end with agent_settled aborted:false; the answer is withheld."
+text=$(get text)
+[ -n "${text//[[:space:]]/}" ] || fail "the final assistant message has no text."
+
+printf '%s\n' "$(redact "$text")"
+line answered
+pi_warnings
+exit 0

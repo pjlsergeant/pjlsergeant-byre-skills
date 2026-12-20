@@ -1,0 +1,6 @@
+Warning: No project session found with id 'nokey'; creating a new session with that id.
+No API key found for openrouter.
+
+Use /login to log into a provider via OAuth or API key. See:
+  /home/dev/scratch/pi-probe/inst/node_modules/@earendil-works/pi-coding-agent/docs/providers.md
+  /home/dev/scratch/pi-probe/inst/node_modules/@earendil-works/pi-coding-agent/docs/models.md

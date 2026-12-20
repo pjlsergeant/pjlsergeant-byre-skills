@@ -39,6 +39,34 @@ takes a reviewer, `pi:<name>` from `PIREVIEW_REVIEWERS` or
 byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.23/skills/codereview/skill.toml --digest sha256:891f7aac60d07b89e5e5606363f4ec15de2ca012b70173a013aa19346e199bcd
 ```
 
+### pjlsergeant/pi-reviewer
+
+OpenRouter models as code reviewers, through the
+[pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) coding
+agent. Ships `byre-pi-review`, which `byre-codereview --reviewer pi:<name>`
+drives (codereview 1.12.0+). Enable with
+`skills = ["pjlsergeant/pi-reviewer"]`, then name the reviewers:
+
+```toml
+[env]
+PIREVIEW_REVIEWERS = '{"kimi": {"model": "openrouter/moonshotai/kimi-k3.1-pro", "thinking": "high"}, "glm": {"model": "openrouter/z-ai/glm-5.4", "key": "GLM_OPENROUTER_KEY"}}'
+```
+
+The JSON holds variable NAMES, never keys: a reviewer without a `key` field
+uses `PIREVIEW_OPENROUTER_API_KEY`. Set each key on the host with
+`byre credentials set <NAME>`, relaunch, and check with `byre-pi-review --list`.
+`skills/pi-reviewer/context.md` is the full reference.
+
+Known limits: everything in a box runs as one user, and the agent under review
+launches the review. The adapter prevents accidents, not deliberate action --
+the reviewer's shell can read any key in the box, forge the result files, and
+write to the tree (edit, write and bash are on; `byre-codereview` checks the
+tree afterwards).
+
+Not published yet -- install from a checkout:
+`byre skill install <checkout>/skills/pi-reviewer/skill.toml`.
+`test/pi-reviewer/run.sh` tests the adapter against a stub pi, no network.
+
 ### pjlsergeant/toolbox
 
 Baseline CLI tools for every box -- ripgrep, fd, tree, less, procps, vim, and
