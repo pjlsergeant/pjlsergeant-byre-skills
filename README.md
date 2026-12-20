@@ -36,7 +36,7 @@ takes a reviewer, `pi:<name>` from `PIREVIEW_REVIEWERS` or
 `pi:openrouter/<id>`, and needs `pjlsergeant/pi-reviewer`.
 
 ```
-byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.23/skills/codereview/skill.toml --digest sha256:891f7aac60d07b89e5e5606363f4ec15de2ca012b70173a013aa19346e199bcd
+byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.25/skills/codereview/skill.toml --digest sha256:6ae354515b117cb1dbcaab3134fc52547694cedd787a83bd7ccee8361f9e9fa1
 ```
 
 ### pjlsergeant/pi-reviewer
@@ -63,8 +63,10 @@ the reviewer's shell can read any key in the box, forge the result files, and
 write to the tree (edit, write and bash are on; `byre-codereview` checks the
 tree afterwards).
 
-Not published yet -- install from a checkout:
-`byre skill install <checkout>/skills/pi-reviewer/skill.toml`.
+```
+byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.25/skills/pi-reviewer/skill.toml --digest sha256:e112371acc1d36d4231ec8aa649680525a4db4b9328313a791c761d3517cf4b2
+```
+
 `test/pi-reviewer/run.sh` tests the adapter against a stub pi, no network.
 
 ### pjlsergeant/toolbox
