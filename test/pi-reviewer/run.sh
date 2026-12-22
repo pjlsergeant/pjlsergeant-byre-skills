@@ -121,6 +121,12 @@ run continue PIREVIEW_OPENROUTER_API_KEY="$K" STUB_FIXTURE="$fx/real-mis2.jsonl"
 rc_is 0; out_is "$(final "$fx/real-mis2.jsonl")"
 run not-resumed PIREVIEW_OPENROUTER_API_KEY="$K" STUB_FIXTURE="$fx/real-mis2.jsonl" STUB_FORCE_NEW=1 -- --session-id s1 --continue "$MIS" -- r
 rc_is 7; out_is ''
+# An id that is the tail of an existing one ('team_abc') is a different session.
+run tail-seed PIREVIEW_OPENROUTER_API_KEY="$K" STUB_FIXTURE="$fx/real-mis2.jsonl" -- --session-id team_abc "$MIS" -- r; rc_is 0
+run tail-continue PIREVIEW_OPENROUTER_API_KEY="$K" STUB_FIXTURE="$fx/real-mis2.jsonl" -- --session-id abc --continue "$MIS" -- r
+rc_is 7; err_has "no session 'abc'"; not_run
+run tail-fresh PIREVIEW_OPENROUTER_API_KEY="$K" STUB_FIXTURE="$fx/real-mis2.jsonl" -- --session-id abc "$MIS" -- r
+rc_is 0; out_is "$(final "$fx/real-mis2.jsonl")"
 unset CWD
 
 # ---- results ------------------------------------------------------------------

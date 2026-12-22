@@ -147,7 +147,9 @@ state_dir=$top/.byre-devlog/.pi-reviewer
 session_dir=$state_dir/sessions
 mkdir -p "$session_dir" || die 2 "cannot create '$session_dir'."
 [ -e "$state_dir/.gitignore" ] || printf '*\n' >"$state_dir/.gitignore"
-if compgen -G "$session_dir/*_$session_id.jsonl" >/dev/null; then
+# pi names the file <timestamp>_<id>.jsonl. An id may contain '_', so match the
+# timestamp's fixed length: '*_abc' would also find the session 'team_abc'.
+if compgen -G "$session_dir/????-??-??T??-??-??-???Z_$session_id.jsonl" >/dev/null; then
   [ -n "$continue_run" ] || die 2 "session id '$session_id' already exists; use --continue, or a new id."
 else
   [ -z "$continue_run" ] || die 7 "--continue: no session '$session_id' in $session_dir."

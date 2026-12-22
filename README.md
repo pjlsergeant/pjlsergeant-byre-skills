@@ -64,7 +64,7 @@ write to the tree (edit, write and bash are on; `byre-codereview` checks the
 tree afterwards).
 
 ```
-byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.25/skills/pi-reviewer/skill.toml --digest sha256:e112371acc1d36d4231ec8aa649680525a4db4b9328313a791c761d3517cf4b2
+byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.27/skills/pi-reviewer/skill.toml --digest sha256:ca922fba49ae0c311e544523277f026aa2f95b0d47a96a641fb2df112cbdae9c
 ```
 
 `test/pi-reviewer/run.sh` tests the adapter against a stub pi, no network.

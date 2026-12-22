@@ -20,7 +20,7 @@ while [ $# -gt 0 ]; do
 done
 echo "$adir" >"$log/agent_dir"
 if [ "${STUB_NO_NOTE:-}" = 1 ]; then :
-elif [ "${STUB_FORCE_NEW:-}" = 1 ] || ! compgen -G "$sdir/*_$sid.jsonl" >/dev/null; then
+elif [ "${STUB_FORCE_NEW:-}" = 1 ] || ! compgen -G "$sdir/????-??-??T??-??-??-???Z_$sid.jsonl" >/dev/null; then
   echo "Warning: No project session found with id '$sid'; creating a new session with that id." >&2
   echo "{\"type\":\"session\",\"id\":\"$sid\"}" >"$sdir/2026-12-19T00-00-00-000Z_$sid.jsonl"
 fi
