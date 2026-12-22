@@ -49,14 +49,16 @@ certificate verification entirely — and kill the process yourself on any
 to set them and relaunch — the token via `byre credentials set
 PROK_AUTHTOKEN` or `env_from_host`, never a baked `[env]` literal;
 `PROK_RELAY` (the relay base hostname) is not a secret and any form is
-fine. `PROK_KNOWN_DOMAINS` is optional: a comma-separated list of the
-other domains the relay serves, not a secret, `[env]` is fine. There is
-no interactive login flow.
+fine. Two are optional, not secret, and fine in `[env]`: `PROK_PORT`, the
+port of the relay's control channel (default 443; it does not change the
+public URLs), and `PROK_KNOWN_DOMAINS`, a comma-separated list of the
+other domains the relay serves. There is no interactive login flow.
 
 ## Network
 
-Egress is `$PROK_RELAY` on 443 (the control channel is a WebSocket to it;
-nothing on 7000). The relay is deployment-specific, so the project config
-opens the door itself: `egress = ["<relay>"]`, plus each `<hostname>` the
+Egress is `$PROK_RELAY` on `$PROK_PORT`, default 443 (the control channel
+is a WebSocket to it; frp's usual port 7000 is not used unless you set it). The relay is deployment-specific,
+so the project config opens the door itself: `egress = ["<relay>"]`, or
+`"<relay>:<port>"` when `PROK_PORT` is not 443, plus each `<hostname>` the
 box should be able to curl itself. Whether the box can reach a hostname
 at all depends on that domain's setup, not only on egress.

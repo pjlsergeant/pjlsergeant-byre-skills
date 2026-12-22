@@ -167,15 +167,15 @@ byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byr
 The `frpc` client for a self-hosted prok relay, which gives a box an
 `https://<name>.<relay>` URL -- or any full hostname the relay serves --
 while it stays connected. Enable with `skills = ["pjlsergeant/prok"]`, set
-`PROK_RELAY` (and optionally `PROK_KNOWN_DOMAINS`, the relay's other
-domains), supply `PROK_AUTHTOKEN` via `byre credentials set` or
-`env_from_host`, and allow egress to the relay. Who can reach a hostname is
-the relay operator's call per domain; unless your project guidance says a
-domain is restricted, treat names as public and expose only throwaway
-services there.
+`PROK_RELAY` (and optionally `PROK_PORT`, if its control port is not 443,
+and `PROK_KNOWN_DOMAINS`, the relay's other domains), supply
+`PROK_AUTHTOKEN` via `byre credentials set` or `env_from_host`, and allow
+egress to the relay. Who can reach a hostname is the relay operator's call
+per domain; unless your project guidance says a domain is restricted, treat
+names as public and expose only throwaway services there.
 
 ```
-byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.20/skills/prok/skill.toml --digest sha256:0ae52072eef9a1595a9fcb01f0556818ab142bb0cc030c962afbed3af22521d9
+byre skill install https://raw.githubusercontent.com/pjlsergeant/pjlsergeant-byre-skills/v1.0.26/skills/prok/skill.toml --digest sha256:a0fa286bd3674bde2dd7fcd2740016f952b49e928ddbfa4cfce87dfb94b82bb6
 ```
 
 ### pjlsergeant/mimo

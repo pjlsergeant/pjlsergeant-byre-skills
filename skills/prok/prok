@@ -1,8 +1,8 @@
 #!/bin/sh
 # prok -- expose a local port at https://<name>.$PROK_RELAY (or at any
 # hostname the relay serves, given in full) via the prok relay, spoken
-# to with frpc over wss:443. The hostname lives exactly as long as the
-# tunnel process does.
+# to with frpc over wss on $PROK_PORT (default 443). The hostname lives
+# exactly as long as the tunnel process does.
 #
 # Run bare for the docs. Wraps frpc because raw frpc has two traps this
 # script closes: a taken name is only a log warning (frpc stays up,
@@ -54,9 +54,11 @@ environment (required):
                   \`byre credentials set\` or env_from_host, never a
                   baked [env] literal)
   PROK_RELAY      relay base hostname; bare names come up under it;
-                  the control channel is <relay>:443
+                  the control channel is <relay>:\$PROK_PORT
 
 environment (optional):
+  PROK_PORT       port of the relay's control channel (default 443);
+                  it does not change the public URLs
   PROK_KNOWN_DOMAINS  comma-separated domains the relay serves besides
                   PROK_RELAY; a hostname outside them gets a warning
 
@@ -129,6 +131,13 @@ up() {
     && [ "${#name}" -le 253 ] \
     || die "bad name '$name': lowercase DNS labels ([a-z0-9-], max 63 chars each), joined by dots"
   need_env
+  # Checked here, not in need_env: a bad value must not stop `status`.
+  # No leading zeros: the value is written to the TOML as an integer.
+  relayport="${PROK_PORT:-443}"
+  case "$relayport" in
+    0*|*[!0-9]*|??????*) die "bad PROK_PORT '$relayport': a port number, 1-65535" ;;
+  esac
+  [ "$relayport" -le 65535 ] || die "bad PROK_PORT '$relayport': a port number, 1-65535"
   # A bare label lives under the relay host; a dotted name is a full
   # hostname, claimed as given. The hostname is the proxy NAME too (the
   # relay keys every proxy by name, whatever domain it is on, so the
@@ -216,7 +225,7 @@ httpPassword = '$p'" ;;
   while [ "$admin" -le 7449 ]; do
     cat > "$STATE/$name.toml" <<EOF
 serverAddr = '{{ .Envs.PROK_RELAY }}'
-serverPort = 443
+serverPort = $relayport
 transport.protocol = "wss"
 transport.tls.trustedCaFile = "/etc/ssl/certs/ca-certificates.crt"
 auth.token = '{{ .Envs.PROK_AUTHTOKEN }}'
